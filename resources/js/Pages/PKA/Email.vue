@@ -1,12 +1,18 @@
 <script setup>
-import { ref } from 'vue'
-import { router } from '@inertiajs/vue3'
+import { computed, ref } from 'vue'
+import { router, usePage } from '@inertiajs/vue3'
 import AppLayout from '../../Layouts/AppLayout.vue'
+import EmailMobile from './EmailMobile.vue'
+import { useIsMobile } from '../../composables/useIsMobile.js'
 
 const props = defineProps({
     emails: { type: Array, default: () => [] },
     unread: { type: Number, default: 0 },
 })
+
+// Pegawai Bertugas di telefon dapat peti masuk versi mobile
+const isMobile = useIsMobile()
+const paparanMobile = computed(() => usePage().props.auth?.user?.role === 'pegawai_bertugas' && isMobile.value)
 
 const aktif = ref(null)
 const urlIframe = ref('/pka/email-raw')
@@ -21,7 +27,9 @@ const muatSemula = () => router.reload({ only: ['emails', 'unread'] })
 </script>
 
 <template>
-    <AppLayout>
+    <EmailMobile v-if="paparanMobile" :emails="emails" :unread="unread" />
+
+    <AppLayout v-else>
         <div class="flex items-center justify-between">
             <h2 class="text-xl font-bold text-gray-800">📥 Peti Masuk E-mel</h2>
             <button @click="muatSemula"

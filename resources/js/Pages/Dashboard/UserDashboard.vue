@@ -29,8 +29,8 @@ defineProps({
         <div class="flex flex-col flex-1 min-w-0 overflow-hidden">
 
             <!-- HEADER -->
-            <Header :user="user" :notifications="notifications" :unread-count="unreadCount" :profile-url="profileUrl"
-                :logout-url="logoutUrl" :notifications-read-url="notificationsReadUrl" />
+            <Header :user="user" :notifications="notifications" :unread-count="unreadCount"
+                :notifications-read-url="notificationsReadUrl" />
 
 
             <!-- CONTENT -->

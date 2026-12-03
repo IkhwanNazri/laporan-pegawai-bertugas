@@ -85,6 +85,33 @@ class LaporanUserController extends Controller
     ]);
     }
 
+    /**
+     * Borang laporan versi mobile (3 langkah) — Blade + Alpine.
+     */
+    public function mobile(Request $request)
+    {
+        $userId = Auth::id();
+
+        // Jadual milik user (atau pengganti) yang belum ada laporan
+        $jaduals = Jadual::with('bahagian')
+            ->where(fn ($q) => $q->where('user_id', $userId)->orWhere('pegawai_ganti_id', $userId))
+            ->whereDoesntHave('laporan')
+            ->orderBy('tarikh')
+            ->get();
+
+        // Pilih ikut ?jadual_id, kalau tiada: jadual hari ini, kalau tiada: yang paling awal
+        $dipilih = $jaduals->firstWhere('id', $request->query('jadual_id'))
+            ?? $jaduals->first(fn ($j) => \Carbon\Carbon::parse($j->tarikh)->isToday())
+            ?? $jaduals->first();
+
+        return view('dashboard.user-mobile', [
+            'jaduals' => $jaduals,
+            'dipilih' => $dipilih,
+            'bahagians' => \App\Models\Bahagian::orderBy('kod_bahagian')->get(['id', 'kod_bahagian', 'nama_bahagian']),
+            'pegawais' => User::where('role', 'pegawai_bertugas')->orderBy('name')->get(['id', 'name', 'bahagian_id']),
+        ]);
+    }
+
     public function store(Request $request)
     {
         $request->validate([
@@ -141,6 +168,11 @@ class LaporanUserController extends Controller
                     'baharu'
                 ));
             }
+        }
+
+        // Borang mobile: kembali ke halaman mobile
+        if ($request->boolean('dari_mobile')) {
+            return redirect()->route('user.laporan.mobile')->with('success', 'Laporan bertugas berjaya dihantar dan sedang menunggu pengesahan.');
         }
 
         return redirect()->route('user.laporan.index')->with('success', 'Laporan bertugas berjaya dihantar dan sedang menunggu pengesahan.');

@@ -3,6 +3,8 @@ import { computed } from 'vue'
 import { usePage } from '@inertiajs/vue3'
 import Sidebar from '../Pages/Components/Sidebar.vue'
 import Header from '../Pages/Components/Header.vue'
+import MobileBottomNav from '../Pages/Components/MobileBottomNav.vue'
+import HiasanBawah from '../Pages/Components/HiasanBawah.vue'
 
 defineProps({
     title: { type: String, default: '' },
@@ -11,18 +13,22 @@ defineProps({
 const page = usePage()
 const user = computed(() => page.props.auth?.user)
 const flash = computed(() => page.props.flash ?? {})
+
+// Bottom navbar telefon hanya untuk Pegawai Bertugas (sidebar tersembunyi di skrin kecil).
+const adaNavMobile = computed(() => user.value?.role === 'pegawai_bertugas')
+const navAktif = window.location.pathname.startsWith('/profile') ? 'profil' : 'home'
 </script>
 
 <template>
-    <div class="flex h-screen overflow-hidden bg-gray-100">
+    <div class="isolate flex h-screen overflow-hidden bg-gray-100">
         <Sidebar :user="user" />
 
 
-        <main
+        <main :class="adaNavMobile && 'pb-28 md:pb-0'"
             class="flex flex-col flex-1 overflow-hidden relative  bg-[radial-gradient(#cbd5e1_1px,transparent_1px)] [background-size:20px_20px]">
 
             <Header class="w-full  mb-8" :user="user" :notifications="page.props.notifications"
-                :unread-count="page.props.unreadCount" profile-url="/profile" logout-url="/logout"
+                :unread-count="page.props.unreadCount"
                 notifications-read-url="/notifications/mark-as-read" />
 
             <div class="flex-1 overflow-y-auto px-4 sm:px-6 lg:px-8 space-y-6">
@@ -44,5 +50,9 @@ const flash = computed(() => page.props.flash ?? {})
             </footer>
 
         </main>
+
+        <!-- Hiasan bunga bawah, sama seperti halaman mobile lain -->
+        <HiasanBawah v-if="adaNavMobile" class="md:hidden" />
+        <MobileBottomNav v-if="adaNavMobile" class="md:hidden" :aktif="navAktif" />
     </div>
 </template>

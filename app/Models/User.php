@@ -55,6 +55,14 @@ class User extends Authenticatable
         return $this->belongsTo(Bahagian::class, 'bahagian_id');
     }
 
+    /**
+     * Data pegawai dari DB personel (pegawais.nokp = users.no_ic).
+     */
+    public function personel()
+    {
+        return $this->belongsTo(Personel::class, 'no_ic', 'nokp');
+    }
+
     public function jadualTugas()
     {
         return $this->hasMany(Jadual::class, 'user_id');

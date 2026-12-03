@@ -16,6 +16,10 @@ export default {
         extend: {
             fontFamily: {
                 sans: ['Figtree', ...defaultTheme.fontFamily.sans],
+                // Paparan mobile Pegawai Bertugas
+                jakarta: ['"Plus Jakarta Sans Variable"', ...defaultTheme.fontFamily.sans],
+                // Jam besar di dashboard mobile
+                jam: ['Anton', 'Impact', ...defaultTheme.fontFamily.sans],
             },
             keyframes: {
                 slideRight: {

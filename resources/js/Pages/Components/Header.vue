@@ -17,16 +17,6 @@ const props = defineProps({
         default: 0,
     },
 
-    profileUrl: {
-        type: String,
-        default: '/profile',
-    },
-
-    logoutUrl: {
-        type: String,
-        default: '/logout',
-    },
-
     notificationsReadUrl: {
         type: String,
         default: '/pka/notifications/read',
@@ -80,7 +70,7 @@ const notificationTime = (notification) => {
 
 
         <!-- version tab -->
-
+        <!--
         <div class="flex items-center p-1 bg-white border border-gray-200 rounded-xl gap-1 space-x-4">
 
             <label class="cursor-pointer">
@@ -101,16 +91,9 @@ const notificationTime = (notification) => {
                 </span>
             </label>
 
-            <label class="cursor-pointer">
-                <input type="radio" name="version" value="v3" class="peer sr-only">
-                <span
-                    class="block px-6 py-2 text-xs font-semibold rounded-lg text-gray-500 transition-all
-                     peer-checked:bg-white peer-checked:text-purple-700 peer-checked:shadow-lg peer-checked:border-gray-200 peer-checked:border">
-                    V3
-                </span>
-            </label>
 
-        </div>
+
+        </div> -->
 
         <!-- Profile Badge Nama User -->
         <div
@@ -254,37 +237,6 @@ const notificationTime = (notification) => {
 
         </div>
 
-
-        <!-- PROFILE -->
-
-        <a :href="profileUrl" title="Profil"
-            class="p-2.5 text-gray-600 bg-white shadow-sm border border-gray-200 transition-all rounded-xl hover:bg-purple-50 hover:text-purple-700">
-
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                    d="M16 7a4 4 0 11-8 0 4 4 0 018 0ZM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7Z" />
-            </svg>
-
-        </a>
-
-
-        <!-- LOGOUT -->
-
-        <form :action="logoutUrl" method="POST" class="m-0">
-
-            <input type="hidden" name="_token" :value="csrfToken">
-
-            <button type="submit" title="Log Keluar"
-                class="p-2.5 text-red-500 bg-white shadow-sm border border-gray-200 transition-all rounded-xl hover:bg-red-50 hover:text-red-700">
-
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M15 12H3m0 0l4-4m-4 4l4 4m5-10V5a2 2 0 012-2h5a2 2 0 012 2v14a2 2 0 01-2 2h-5a2 2 0 01-2-2v-1" />
-                </svg>
-
-            </button>
-
-        </form>
 
     </header>
 

@@ -17,7 +17,7 @@ class ProfileController extends Controller
     public function edit(Request $request): \Inertia\Response
     {
         return \Inertia\Inertia::render('Profile/Edit', [
-            'user' => $request->user(),
+            'user' => $request->user()->load('bahagian'),
             'status' => session('status'),
         ]);
     }

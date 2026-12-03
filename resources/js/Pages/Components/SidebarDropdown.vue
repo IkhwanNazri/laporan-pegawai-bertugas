@@ -23,7 +23,8 @@ const props = defineProps({
     },
 })
 
-const dropdownOpen = ref(false)
+// Buka secara automatik jika salah satu sub-menu sedang aktif.
+const dropdownOpen = ref(props.active)
 </script>
 
 <template>

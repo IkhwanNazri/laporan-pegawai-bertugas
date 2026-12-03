@@ -1,272 +1,414 @@
 <script setup>
-import { computed, ref } from 'vue'
-
-const activeTab = ref('home')
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import MobileBottomNav from '../Components/MobileBottomNav.vue'
+import HiasanBawah from '../Components/HiasanBawah.vue'
+import BottomSheet from '../Components/BottomSheet.vue'
+import { usePage } from '@inertiajs/vue3'
 
 const props = defineProps({
-    user: {
-        type: Object,
-        default: null,
-    },
+    user: { type: Object, default: null },
+    jaduals: { type: Array, default: () => [] }, // jadual user ini (atau sebagai pengganti), berserta laporan
 })
 
-const userFirstName = computed(() => {
-    return props.user?.name?.split(' ')[0] ?? 'Pengguna'
+// Status laporan: langkah ke berapa daripada 3, semakan yang masih tinggal, dan warnanya
+const STATUS_LAPORAN = {
+    dalam_proses: { langkah: 1, baki: 'Tinggal semakan PKA & PPKJ', jalur: 'bg-amber-400' },
+    dihantar_ppkj: { langkah: 2, baki: 'Tinggal semakan PPKJ', jalur: 'bg-[#1a6bf0]' },
+    disahkan: { langkah: 3, baki: 'Disahkan', jalur: 'bg-emerald-500' },
+    selesai: { langkah: 3, baki: 'Selesai', jalur: 'bg-emerald-500' },
+}
+const statusLaporan = (j) => STATUS_LAPORAN[j.laporan?.status_pengesahan] ?? STATUS_LAPORAN.dalam_proses
+const peratus = (j) => Math.round((statusLaporan(j).langkah / 3) * 100)
+
+// ikon: gambar dalam public/asset
+const MENU_PINTAS = [
+    { label: 'Jadual', href: '/user/jadual', ikon: '/asset/icon-calendar.png' },
+    { label: 'Laporan', href: '/user/laporan', ikon: '/asset/icon-laporan.png' },
+]
+
+// Fail dalam public/ (bukan dibundle oleh Vite, jadi guna :src)
+const LATAR_KPN = '/asset/kpn.png'
+const KALENDAR_3D = '/asset/biru%203d.png'
+const KALENDAR_LATAR = '/asset/calendar.png' // corak pudar di belakang kad Tugas Hari Ini
+// Ikon pudar di belakang kad bento
+const LATAR_JAM = '/asset/clock.png'
+const LATAR_KALENDAR = '/asset/calendar.png'
+const LATAR_DOKUMEN = '/asset/document.png'
+const IKON_TERTUNGGAK = '/asset/3d%20icon.png' // kalendar merah 3D
+
+// Jam masa nyata di sebelah tajuk
+const sekarang = ref(new Date())
+let pemasaJam
+onMounted(() => { pemasaJam = setInterval(() => { sekarang.value = new Date() }, 1000) })
+onUnmounted(() => clearInterval(pemasaJam))
+// Format 12 jam: 0 jadi 12, 13 jadi 01
+const jamJam = computed(() => String(sekarang.value.getHours() % 12 || 12).padStart(2, '0'))
+const pagiPetang = computed(() => (sekarang.value.getHours() < 12 ? 'AM' : 'PM'))
+const jamMinit = computed(() => String(sekarang.value.getMinutes()).padStart(2, '0'))
+const hariJam = computed(() => sekarang.value.toLocaleDateString('ms-MY', { weekday: 'long' }))
+const tarikhJam = computed(() => sekarang.value.toLocaleDateString('ms-MY', { day: 'numeric', month: 'short', year: 'numeric' }))
+
+const namaPendek = computed(() => props.user?.name?.split(' ').slice(0, 2).join(' ') ?? 'Pengguna')
+const inisial = computed(() => props.user?.name?.charAt(0)?.toUpperCase() ?? 'U')
+
+const hariIni = new Date()
+hariIni.setHours(0, 0, 0, 0)
+const tarikh = (j) => {
+    const d = new Date(j.tarikh)
+    d.setHours(0, 0, 0, 0)
+    return d
+}
+
+const tugasHariIni = computed(() => props.jaduals.find(j => tarikh(j).getTime() === hariIni.getTime()))
+// Jadual lepas yang belum dilaporkan (tugas hari ini sudah ada butang sendiri)
+const tertunggak = computed(() => props.jaduals.filter(j => !j.laporan && tarikh(j) < hariIni))
+const akanDatang = computed(() => props.jaduals.filter(j => tarikh(j) > hariIni).slice(0, 5))
+const jumlahLaporan = computed(() => props.jaduals.filter(j => j.laporan).length)
+const laporanTerkini = computed(() =>
+    props.jaduals.filter(j => j.laporan).sort((a, b) => tarikh(b) - tarikh(a)).slice(0, 3),
+)
+
+const formatTarikh = (j, opsyen = { weekday: 'long', day: 'numeric', month: 'long' }) =>
+    tarikh(j).toLocaleDateString('ms-MY', opsyen)
+
+// Berapa hari lagi sebelum tugas: "Esok", "3 hari lagi"
+const bakiHari = (j) => {
+    const hari = Math.round((tarikh(j) - hariIni) / 86400000)
+    return hari === 1 ? 'Esok' : `${hari} hari lagi`
+}
+
+// Jalur tarikh: 30 hari bermula hari ini, boleh scroll ke kanan dan ketik untuk lihat butiran
+const BIL_HARI_JALUR = 30
+const kunciTarikh = (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
+const senaraiHari = computed(() => {
+    const jadualIkutTarikh = new Map(props.jaduals.map(j => [kunciTarikh(tarikh(j)), j]))
+    return Array.from({ length: BIL_HARI_JALUR }, (_, i) => {
+        const d = new Date(hariIni)
+        d.setDate(d.getDate() + i)
+        const kunci = kunciTarikh(d)
+        return {
+            kunci,
+            tarikh: d,
+            huruf: d.toLocaleDateString('ms-MY', { weekday: 'short' }).slice(0, 3),
+            nombor: String(d.getDate()).padStart(2, '0'),
+            hariIni: i === 0,
+            jadual: jadualIkutTarikh.get(kunci) ?? null,
+        }
+    })
 })
 
-const userInitial = computed(() => {
-    return props.user?.name?.charAt(0) ?? 'U'
+// Modal butiran tarikh
+const hariDipilih = ref(null)
+const pilihHari = (h) => { hariDipilih.value = h }
+const tutupHari = () => { hariDipilih.value = null }
+const tajukHariDipilih = computed(() => hariDipilih.value?.tarikh
+    .toLocaleDateString('ms-MY', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) ?? '')
+
+// Bell: bilangan e-mel/notifikasi belum dibaca (dikongsi oleh HandleInertiaRequests)
+const belumDibaca = computed(() => usePage().props.unreadCount ?? 0)
+
+const tarikhHariIni = hariIni.toLocaleDateString('ms-MY', { weekday: 'long', day: 'numeric', month: 'short' })
+
+const lokasi = (j) => [j.bahagian?.kod_bahagian, j.aras ? `Aras ${j.aras}` : null].filter(Boolean).join(' · ') || '-'
+
+// Kandungan kad Tugas Hari Ini ikut keadaan
+const kadTugas = computed(() => {
+    const t = tugasHariIni.value
+    if (!t) return { tajuk: 'Tiada Tugas', sub: 'Anda tidak bertugas hari ini', butang: { label: 'Lihat Jadual', href: '/user/jadual' } }
+    if (t.laporan) return { tajuk: lokasi(t), sub: 'Laporan hari ini telah dihantar', butang: null }
+    return { tajuk: lokasi(t), sub: 'Sila Lengkapkan Tugasan', butang: { label: 'Isi Laporan Bertugas', href: `/user/laporan/mobile?jadual_id=${t.id}` } }
 })
 </script>
 
 <template>
     <div
-        class="relative min-h-screen w-full max-w-md mx-auto bg-gray-50 shadow-xl sm:border-x sm:border-gray-200 flex flex-col pb-20">
+        class="relative isolate mx-auto min-h-[100dvh] w-full max-w-md overflow-x-hidden bg-[#f4f8fe] font-jakarta text-[#0e1e3b] antialiased pb-32">
 
-
-        <header class="bg-purple-900 text-white px-5 py-4 sticky top-0 z-40 rounded-b-2xl shadow-md">
-            <div class="flex justify-between items-center">
-
-                <div>
-                    <p class="text-xs text-purple-200 font-medium uppercase tracking-wider">
-                        Selamat Bertugas
-                    </p>
-
-                    <h1 class="text-lg font-bold">
-                        {{ userFirstName }} 👋
-                    </h1>
-                </div>
-
-                <div
-                    class="w-10 h-10 bg-white rounded-full flex items-center justify-center text-purple-900 font-bold shadow-inner">
-                    {{ userInitial }}
-                </div>
-
+        <!-- Latar bangunan KPN (pudar ke bawah) + cahaya lembut -->
+        <div aria-hidden="true" class="pointer-events-none absolute inset-x-0 top-0 h-[360px] overflow-hidden">
+            <img :src="LATAR_KPN" alt="" class="absolute inset-0 size-full object-cover object-[72%_bottom]
+                    [mask-image:linear-gradient(to_bottom,black_60%,transparent)]">
+            <!-- Lapisan biru gelap supaya teks putih di atas gambar jelas -->
+            <div class="absolute inset-0 bg-gradient-to-b from-[#0b2a6b]/75 via-[#0f3a8a]/50 via-55% to-[#f4f8fe]">
             </div>
+        </div>
+
+        <!-- HEADER -->
+        <header class="relative flex items-center justify-between px-5 pt-[max(env(safe-area-inset-top),20px)]">
+            <a href="/profile" class="flex min-w-0 items-center gap-3">
+                <span
+                    class="grid size-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-blue-600 to-violet-800 text-[16px] font-bold text-white ring-2 ring-white shadow-md">
+                    {{ inisial }}
+                </span>
+                <span class="min-w-0">
+                    <span class="block text-[12px] text-white">Selamat bertugas,</span>
+                    <span class="block truncate text-[15px] font-semibold text-white">{{ namaPendek }}</span>
+                </span>
+            </a>
+            <a href="/pka/email-preview" aria-label="Peti masuk e-mel"
+                class="relative grid size-11 shrink-0 place-items-center rounded-full  text-[22px] text-white">
+                <font-awesome-icon icon="bell" />
+                <span v-if="belumDibaca"
+                    class="absolute right-1 top-1 grid min-w-[18px] place-items-center rounded-full bg-rose-500 px-1 text-[10px] font-bold leading-[18px] text-white ring-2 ring-white">
+                    {{ belumDibaca > 9 ? '9+' : belumDibaca }}</span>
+            </a>
         </header>
 
+        <main class="relative mt-5 space-y-6 px-5">
 
-        <!-- CONTENT -->
-        <main class="flex-1 overflow-y-auto p-5 space-y-6">
+            <div class="flex items-end justify-between gap-3 px-1">
+                <h3
+                    class="text-[34px] font-extrabold leading-[1.05] tracking-[-0.03em] text-white drop-shadow-[0_2px_8px_rgba(11,42,107,0.35)]">
+                    Laporan<br>Pegawai<br><span class="text-white ">Bertugas</span>
+                </h3>
 
-            <!-- LAPORAN -->
-            <div v-show="activeTab === 'home'" class="space-y-4">
-
-                <h2 class="text-gray-800 font-extrabold text-lg border-b border-gray-200 pb-2">
-                    Borang Laporan Baru
-                </h2>
-
-                <form action="#" method="POST"
-                    class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 space-y-4">
-
-                    <div>
-                        <label class="block text-xs font-bold text-gray-700 mb-1">
-                            Pilih Jadual Hari Ini
-                        </label>
-
-                        <select name="jadual_id"
-                            class="w-full text-sm border-gray-300 rounded-xl focus:ring-purple-500 focus:border-purple-500 bg-gray-50">
-                            <option value="">
-                                -- Sila Pilih --
-                            </option>
-
-                            <option value="1">
-                                14 Ogos 2026 - Aras 3 (BPM)
-                            </option>
-                        </select>
-                    </div>
-
-
-                    <div>
-                        <label class="block text-xs font-bold text-gray-700 mb-1">
-                            Ulasan / Laporan Keselamatan
-                        </label>
-
-                        <textarea name="ulasan" rows="4" placeholder="Tiada sebarang insiden berlaku..."
-                            class="w-full text-sm border-gray-300 rounded-xl focus:ring-purple-500 focus:border-purple-500 bg-gray-50"></textarea>
-                    </div>
-
-
-                    <div>
-                        <label class="block text-xs font-bold text-gray-700 mb-1">
-                            Gambar Bukti (Jika Ada)
-                        </label>
-
-                        <input type="file" name="gambar"
-                            class="w-full text-xs text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-purple-50 file:text-purple-700 hover:file:bg-purple-100">
-                    </div>
-
-
-                    <button type="submit"
-                        class="w-full bg-purple-900 text-white font-bold py-3 rounded-xl shadow-md hover:bg-purple-800 transition active:scale-95">
-                        Hantar Laporan
-                    </button>
-
-                </form>
+                <!-- Jam: jam bergaris luar, minit penuh; tarikh & hari di bawah -->
+                <div class="shrink-0 text-right text-white drop-shadow-[0_2px_8px_rgba(11,42,107,0.35)]">
+                    <p class="font-jam text-[60px] leading-[0.9] tracking-[-0.01em] tabular-nums"
+                        aria-label="Masa sekarang">
+                        <span class="text-transparent [-webkit-text-stroke:1.5px_white]">{{ jamJam }}</span><span>{{
+                            jamMinit }}</span><span
+                            class="ml-1 align-top font-jakarta text-[13px] font-bold tracking-normal">{{ pagiPetang
+                            }}</span>
+                    </p>
+                    <p class="mt-1.5 text-[13px] font-semibold capitalize">{{ hariJam }}</p>
+                    <p class="text-[12px] text-white/80">{{ tarikhJam }}</p>
+                </div>
             </div>
 
+            <!-- TUGAS HARI INI (kad utama) -->
+            <!-- Tajuk diletak DALAM kad supaya tidak bertindih dengan gambar latar -->
+            <section>
+                <!-- Satu kad untuk semua keadaan: bertugas / sudah lapor / tidak bertugas -->
+                <article
+                    class="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#3a86ff] via-[#5b9bff] to-[#a9c9ff] p-5 text-white shadow-lg shadow-blue-300">
+                    <!-- Ikon kalendar besar pudar sebagai corak latar -->
+                    <img :src="KALENDAR_LATAR" alt="" aria-hidden="true"
+                        class="pointer-events-none absolute right-5 top-1/2 w-[180px] -translate-y-1/2 opacity-25">
 
-            <!-- JADUAL -->
-            <div v-show="activeTab === 'jadual'" class="space-y-4">
+                    <!-- Kalendar 3D (public/asset/biru 3d.png) -->
+                    <img :src="KALENDAR_3D" alt="" aria-hidden="true"
+                        class="pointer-events-none absolute -right-8 top-3 w-[200px] drop-shadow-[0_10px_16px_rgba(30,58,138,0.35)]">
 
-                <h2 class="text-gray-800 font-extrabold text-lg border-b border-gray-200 pb-2">
-                    Jadual Bertugas Anda
-                </h2>
-
-
-                <div
-                    class="bg-white p-4 rounded-2xl shadow-sm border border-l-4 border-l-emerald-500 flex justify-between items-center">
-
-                    <div>
-                        <p class="text-xs text-gray-500 font-semibold mb-1">
-                            Jumaat, 14 Ogos 2026
+                    <div class="relative pr-24">
+                        <p class="flex items-center gap-2 text-[15px] font-medium">
+                            <font-awesome-icon icon="bullseye" class="text-[18px]" /> Tugas Hari Ini
                         </p>
-
-                        <p class="font-bold text-gray-800">
-                            Aras 3
-                        </p>
-
-                        <p class="text-xs text-gray-600">
-                            Bahagian: BPM
-                        </p>
+                        <p class="mt-2 truncate text-[28px] font-semibold leading-tight tracking-[-0.01em]">{{
+                            kadTugas.tajuk }}</p>
+                        <p class="mt-1 text-[13px] text-white/90">{{ kadTugas.sub }}</p>
                     </div>
 
-                    <span class="px-2.5 py-1 bg-emerald-100 text-emerald-700 text-[10px] font-bold rounded-full">
-                        Hari Ini
+                    <a v-if="kadTugas.butang" :href="kadTugas.butang.href"
+                        class="relative mt-5 flex h-12 items-center justify-center rounded-2xl bg-white text-[15px] font-semibold text-blue-600 shadow-[0_8px_16px_rgba(30,58,138,0.18)] active:scale-[0.98] transition">
+                        {{ kadTugas.butang.label }}
+                    </a>
+                    <p v-else
+                        class="relative mt-5 flex h-12 items-center justify-center gap-2 rounded-2xl bg-white/25 text-[15px] font-semibold ring-1 ring-white/50 backdrop-blur-md">
+                        <font-awesome-icon icon="circle-check" /> Laporan Dihantar
+                    </p>
+                </article>
+            </section>
+
+            <!-- BENTO: kiri = status laporan tertunggak, kanan = Jadual & Laporan -->
+            <div class="grid grid-cols-2 gap-3">
+                <!-- Tertunggak (merah) atau semua beres (hijau); gaya sama dengan kad Tugas Hari Ini -->
+                <a href="/user/laporan/mobile" :role="tertunggak.length ? 'alert' : undefined"
+                    class="relative row-span-2 flex min-h-[204px] flex-col overflow-hidden rounded-3xl p-4 text-white active:scale-[0.98] transition"
+                    :class="tertunggak.length
+                        ? 'bg-gradient-to-br from-[#f43f5e] via-[#fb6f7f] to-[#ffb3ae] shadow-lg shadow-rose-300'
+                        : 'bg-gradient-to-br from-[#10b981] via-[#34c995] to-[#a7ecd0] shadow-lg shadow-emerald-200'">
+                    <!-- Jam pudar sebagai latar -->
+                    <img :src="LATAR_JAM" alt="" aria-hidden="true"
+                        class="pointer-events-none absolute -left-8 -top-6 w-[140px] object-contain opacity-25">
+                    <!-- Ikon 3D di depan, terpotong di sudut bawah -->
+                    <img :src="IKON_TERTUNGGAK" alt="" aria-hidden="true"
+                        class="pointer-events-none absolute -bottom-5 -right-7 w-[124px] object-contain drop-shadow-[0_10px_14px_rgba(0,0,0,0.18)]">
+
+                    <span
+                        class="relative inline-flex w-fit items-center gap-1.5 rounded-full bg-white/25 px-2.5 py-1 text-[11px] font-semibold ring-1 ring-white/40 backdrop-blur-md">
+                        <font-awesome-icon :icon="tertunggak.length ? 'triangle-exclamation' : 'circle-check'"
+                            class="text-[15px]" />
+                        {{ tertunggak.length ? 'Tertunggak' : 'Selesai' }}
                     </span>
 
-                </div>
-
-
-                <div
-                    class="bg-white p-4 rounded-2xl shadow-sm border border-l-4 border-l-blue-500 flex justify-between items-center opacity-80">
-
-                    <div>
-                        <p class="text-xs text-gray-500 font-semibold mb-1">
-                            Isnin, 17 Ogos 2026
-                        </p>
-
-                        <p class="font-bold text-gray-800">
-                            Aras 5
-                        </p>
-
-                        <p class="text-xs text-gray-600">
-                            Bahagian: BKP
-                        </p>
-                    </div>
-
-                    <span class="px-2.5 py-1 bg-gray-100 text-gray-600 text-[10px] font-bold rounded-full">
-                        Akan Datang
+                    <span
+                        class="relative mt-3 block text-[44px] font-bold leading-none tracking-[-0.04em] tabular-nums">{{
+                            tertunggak.length }}</span>
+                    <span class="relative mt-1 block max-w-[110px] text-[13px] leading-snug text-white">
+                        {{ tertunggak.length ? 'laporan belum dihantar' : 'Semua laporan telah dihantar' }}
                     </span>
 
-                </div>
+                    <span v-if="tertunggak.length"
+                        class="relative mt-auto flex items-center gap-1 text-[13px] font-semibold">
+                        Hantar <font-awesome-icon icon="arrow-right" class="text-[11px]" />
+                    </span>
+                </a>
 
+                <!-- Jadual -->
+                <a href="/user/jadual"
+                    class="relative flex h-[96px] flex-col justify-between overflow-hidden rounded-3xl bg-gradient-to-br from-white to-[#e4eeff] p-3.5 ring-1 ring-[#d6e4ff] shadow-[0_6px_16px_rgba(27,58,107,0.10)] active:scale-[0.98] transition">
+                    <img :src="LATAR_KALENDAR" alt="" aria-hidden="true"
+                        class="pointer-events-none absolute -left-4 -top-4 w-[84px] object-contain opacity-20">
+                    <img :src="MENU_PINTAS[0].ikon" alt="" aria-hidden="true"
+                        class="pointer-events-none absolute -bottom-3 -right-3 w-[72px] object-contain drop-shadow-[0_6px_10px_rgba(27,58,107,0.15)]">
+                    <span class="relative text-[14px] font-bold text-[#0e1e3b]">Jadual</span>
+                    <span class="relative flex items-baseline gap-1.5">
+                        <span
+                            class="text-[26px] font-bold leading-none tracking-[-0.03em] tabular-nums text-[#1a6bf0]">{{
+                                akanDatang.length }}</span>
+                        <span class="text-[12px] text-[#5a6a85]">akan datang</span>
+                    </span>
+                </a>
+
+                <!-- Laporan -->
+                <a href="/user/laporan"
+                    class="relative flex h-[96px] flex-col justify-between overflow-hidden rounded-3xl bg-gradient-to-br from-white to-[#fff3d6] p-3.5 ring-1 ring-[#ffe7a8] shadow-[0_6px_16px_rgba(27,58,107,0.10)] active:scale-[0.98] transition">
+                    <img :src="LATAR_DOKUMEN" alt="" aria-hidden="true"
+                        class="pointer-events-none absolute -left-4 -top-4 w-[84px] object-contain opacity-20">
+                    <img :src="MENU_PINTAS[1].ikon" alt="" aria-hidden="true"
+                        class="pointer-events-none absolute -bottom-3 -right-3 w-[72px] object-contain drop-shadow-[0_6px_10px_rgba(27,58,107,0.15)]">
+                    <span class="relative text-[14px] font-bold text-[#0e1e3b]">Laporan</span>
+                    <span class="relative flex items-baseline gap-1.5">
+                        <span
+                            class="text-[26px] font-bold leading-none tracking-[-0.03em] tabular-nums text-[#b7791f]">{{
+                                jumlahLaporan }}</span>
+                        <span class="text-[12px] text-[#5a6a85]">dihantar</span>
+                    </span>
+                </a>
             </div>
 
-
-            <!-- NOTIFIKASI -->
-            <div v-show="activeTab === 'notifikasi'" class="space-y-4">
-
-                <h2 class="text-gray-800 font-extrabold text-lg border-b border-gray-200 pb-2">
-                    Notifikasi Terkini
-                </h2>
-
-
-                <div
-                    class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 flex gap-3 relative overflow-hidden">
-
-                    <div class="absolute left-0 top-0 bottom-0 w-1 bg-purple-500"></div>
-
-                    <div class="w-8 h-8 rounded-full bg-purple-100 flex items-center justify-center shrink-0">
-                        <svg class="w-4 h-4 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0z" />
-                        </svg>
-                    </div>
-
-                    <div>
-                        <p class="text-sm font-bold text-gray-800">
-                            Laporan Disahkan
-                        </p>
-
-                        <p class="text-xs text-gray-500 mt-0.5">
-                            Laporan anda bertarikh 10 Ogos telah disahkan oleh PPKJ.
-                        </p>
-
-                        <p class="text-[10px] text-gray-400 mt-1 font-semibold">
-                            2 jam lepas
-                        </p>
-                    </div>
-
+            <!-- JADUAL: jalur 7 hari bermula hari ini, hari bertugas ditanda -->
+            <section>
+                <div class="mb-3 flex items-baseline justify-between px-1">
+                    <h2 class="text-[15px] font-bold">Jadual akan datang</h2>
+                    <a href="/user/jadual" class="text-[13px] font-medium text-[#1a6bf0]">Lihat semua</a>
                 </div>
 
-
-                <div
-                    class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 flex gap-3 relative overflow-hidden">
-
-                    <div class="absolute left-0 top-0 bottom-0 w-1 bg-blue-500"></div>
-
-                    <div class="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center shrink-0">
-                        <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 002 2v12a2 2 0 002 2z" />
-                        </svg>
-                    </div>
-
-                    <div>
-                        <p class="text-sm font-bold text-gray-800">
-                            Jadual Baru
-                        </p>
-
-                        <p class="text-xs text-gray-500 mt-0.5">
-                            Anda telah ditugaskan di Aras 5 pada 17 Ogos 2026.
-                        </p>
-
-                        <p class="text-[10px] text-gray-400 mt-1 font-semibold">
-                            1 hari lepas
-                        </p>
-                    </div>
-
+                <!-- Jalur tarikh: scroll melintang, ketik untuk butiran. Hari ini biru, hari lain putih, titik = ada tugas -->
+                <div class="-mx-5 snap-x snap-mandatory overflow-x-auto overscroll-x-contain px-5 pb-3 pt-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                    <ol class="flex w-max gap-2">
+                        <li v-for="h in senaraiHari" :key="h.kunci" class="snap-start">
+                            <button type="button" @click="pilihHari(h)"
+                                :aria-label="h.tarikh.toLocaleDateString('ms-MY', { weekday: 'long', day: 'numeric', month: 'long' }) + (h.jadual ? ', ada tugas' : '')"
+                                class="flex w-[52px] flex-col items-center rounded-2xl pb-2 pt-2.5 transition active:scale-95"
+                                :class="h.hariIni
+                                    ? 'bg-gradient-to-b from-[#3a86ff] to-[#1a5fd6] text-white shadow-[0_8px_18px_rgba(26,95,214,0.35)]'
+                                    : 'bg-white text-[#8a97ad] shadow-[0_4px_12px_rgba(27,58,107,0.06)]'">
+                                <span class="text-[10px] font-semibold uppercase tracking-[0.04em]">{{ h.huruf }}</span>
+                                <span class="my-1.5 h-px w-5" :class="h.hariIni ? 'bg-white/50' : 'bg-[#e3ebf7]'"></span>
+                                <span class="text-[16px] font-semibold tabular-nums"
+                                    :class="h.hariIni ? '' : 'text-[#5a6a85]'">{{ h.nombor }}</span>
+                                <span class="mt-1 size-1.5 rounded-full"
+                                    :class="h.jadual ? (h.hariIni ? 'bg-white' : 'bg-[#1a6bf0]') : 'bg-transparent'"></span>
+                            </button>
+                        </li>
+                    </ol>
                 </div>
 
-            </div>
+                <ul v-if="akanDatang.length" class="mt-4 border-t border-[#dfe7f3]">
+                    <li v-for="j in akanDatang.slice(0, 3)" :key="j.id"
+                        class="flex items-baseline gap-3 border-b border-[#dfe7f3] px-1 py-3">
+                        <span class="w-[84px] shrink-0 text-[14px] font-semibold">{{ formatTarikh(j, {
+                            weekday: 'short',
+                            day: 'numeric'
+                        }) }} {{ formatTarikh(j, { month: 'short' }) }}</span>
+                        <span class="min-w-0 flex-1 truncate text-[13px] text-[#5a6a85]">{{ lokasi(j) }}</span>
+                        <span class="shrink-0 text-[12px] text-[#8a97ad]">{{ bakiHari(j) }}</span>
+                    </li>
+                </ul>
+                <p v-else class="mt-4 border-t border-[#dfe7f3] px-1 pt-3 text-[13px] text-[#5a6a85]">Tiada jadual akan
+                    datang.</p>
+            </section>
 
+            <!-- LAPORAN TERKINI: setiap laporan tunjuk di mana ia dalam aliran pengesahan PKA → PPKJ → Disahkan -->
+            <section>
+                <div class="mb-3 flex items-baseline justify-between px-1">
+                    <h2 class="text-[15px] font-bold">Laporan terkini</h2>
+                    <a href="/user/laporan" class="text-[13px] font-medium text-[#1a6bf0]">Lihat semua</a>
+                </div>
+                <ul v-if="laporanTerkini.length" class="space-y-2">
+                    <li v-for="j in laporanTerkini" :key="j.id"
+                        class="flex overflow-hidden rounded-2xl bg-white shadow-md shadow-slate-300">
+                        <!-- Kotak tarikh di kiri -->
+                        <span
+                            class="flex w-[60px] shrink-0 flex-col items-center justify-center bg-gradient-to-b from-[#3a86ff] to-[#1a5fd6] leading-none text-white">
+                            <span class="text-[20px] font-bold tabular-nums">{{ String(tarikh(j).getDate()).padStart(2,
+                                '0') }}</span>
+                            <span class="mt-1 text-[10px] font-semibold uppercase tracking-[0.06em] text-white">{{
+                                formatTarikh(j, { month: 'short' }) }}</span>
+                        </span>
+                        <span class="flex min-w-0 flex-1 items-center gap-3.5 px-4 py-3.5">
+                            <span class="grid size-11 shrink-0 place-items-center rounded-full text-[16px] text-white"
+                                :class="statusLaporan(j).jalur">
+                                <font-awesome-icon :icon="statusLaporan(j).langkah === 3 ? 'check' : 'clock'" />
+                            </span>
+                            <span class="min-w-0 flex-1">
+                                <span class="flex items-baseline gap-1.5">
+                                    <span class="text-[18px] font-bold leading-none tabular-nums">{{ peratus(j)
+                                        }}%</span>
+                                    <span class="truncate text-[13px] text-[#5a6a85]">{{ statusLaporan(j).baki }}</span>
+                                </span>
+                                <!-- Bar diisi ikut langkah pengesahan -->
+                                <span class="mt-2 block h-2 overflow-hidden rounded-full bg-[#eef2f8]">
+                                    <span class="block h-full rounded-full" :class="statusLaporan(j).jalur"
+                                        :style="{ width: `${peratus(j)}%` }"></span>
+                                </span>
+                                <span class="mt-1.5 block truncate text-[11px] text-[#8a97ad]">{{ lokasi(j) }}</span>
+                            </span>
+                        </span>
+                    </li>
+                </ul>
+                <p v-else
+                    class="rounded-2xl bg-white px-4 py-4 text-[13px] text-[#5a6a85] shadow-[0_4px_12px_rgba(27,58,107,0.06)]">
+                    Belum ada laporan.</p>
+            </section>
         </main>
 
+        <!-- Modal butiran tarikh -->
+        <BottomSheet :buka="!!hariDipilih" :tajuk="tajukHariDipilih" @tutup="tutupHari">
+            <template v-if="hariDipilih?.jadual">
+                <div class="rounded-2xl bg-[#f4f8fe] px-4">
+                    <div class="flex items-center justify-between gap-4 border-b border-[#e3ebf7] py-3">
+                        <span class="text-[13px] text-[#5a6a85]">Bahagian</span>
+                        <span class="text-right text-[14px] font-semibold">{{ hariDipilih.jadual.bahagian?.nama_bahagian ?? hariDipilih.jadual.bahagian?.kod_bahagian ?? '-' }}</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-4 border-b border-[#e3ebf7] py-3">
+                        <span class="text-[13px] text-[#5a6a85]">Aras</span>
+                        <span class="text-[14px] font-semibold">{{ hariDipilih.jadual.aras ?? '-' }}</span>
+                    </div>
+                    <div class="flex items-center justify-between gap-4 py-3">
+                        <span class="text-[13px] text-[#5a6a85]">Peranan</span>
+                        <span class="text-[14px] font-semibold">{{ hariDipilih.jadual.pegawai_ganti_id === user?.id ? 'Pegawai ganti' : 'Pegawai bertugas' }}</span>
+                    </div>
+                </div>
 
-        <!-- BOTTOM NAVIGATION -->
-        <nav
-            class="fixed bottom-0 left-0 right-0 w-full max-w-md mx-auto bg-white border-t border-gray-200 flex justify-around items-center px-2 py-3 z-50 rounded-t-2xl shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)]">
+                <!-- Status laporan / tindakan -->
+                <div v-if="hariDipilih.jadual.laporan" class="mt-3 flex items-center gap-3 rounded-2xl bg-[#f4f8fe] px-4 py-3">
+                    <span class="grid size-9 shrink-0 place-items-center rounded-full text-white" :class="statusLaporan(hariDipilih.jadual).jalur">
+                        <font-awesome-icon :icon="statusLaporan(hariDipilih.jadual).langkah === 3 ? 'check' : 'clock'" class="text-[13px]" />
+                    </span>
+                    <span class="min-w-0">
+                        <span class="block text-[14px] font-semibold">Laporan dihantar · {{ peratus(hariDipilih.jadual) }}%</span>
+                        <span class="block text-[12px] text-[#5a6a85]">{{ statusLaporan(hariDipilih.jadual).baki }}</span>
+                    </span>
+                </div>
+                <a v-else-if="hariDipilih.tarikh <= hariIni" :href="`/user/laporan/mobile?jadual_id=${hariDipilih.jadual.id}`"
+                    class="mt-3 flex h-12 items-center justify-center rounded-2xl bg-gradient-to-r from-[#3a86ff] to-[#1a5fd6] text-[15px] font-semibold text-white active:scale-[0.98] transition">
+                    Isi Laporan Bertugas
+                </a>
+                <p v-else class="mt-3 rounded-2xl bg-[#f4f8fe] px-4 py-3 text-[13px] text-[#5a6a85]">
+                    Laporan boleh diisi pada hari bertugas. {{ bakiHari(hariDipilih.jadual) }}.
+                </p>
+            </template>
+            <div v-else class="flex flex-col items-center py-6 text-center">
+                <img :src="IKON_TERTUNGGAK" alt="" aria-hidden="true" class="w-20 opacity-90">
+                <p class="mt-3 text-[15px] font-semibold">Tiada tugas</p>
+                <p class="mt-1 text-[13px] text-[#5a6a85]">Anda tidak dijadualkan bertugas pada tarikh ini.</p>
+            </div>
+        </BottomSheet>
 
-            <button @click="activeTab = 'home'" class="flex flex-col items-center gap-1 p-2 w-16 transition-colors"
-                :class="activeTab === 'home' ? 'text-purple-700' : 'text-gray-400 hover:text-gray-600'">
-                <span class="text-[10px] font-bold">
-                    Laporan
-                </span>
-            </button>
-
-
-            <button @click="activeTab = 'jadual'" class="flex flex-col items-center gap-1 p-2 w-16 transition-colors"
-                :class="activeTab === 'jadual' ? 'text-purple-700' : 'text-gray-400 hover:text-gray-600'">
-                <span class="text-[10px] font-bold">
-                    Jadual
-                </span>
-            </button>
-
-
-            <button @click="activeTab = 'notifikasi'"
-                class="flex flex-col items-center gap-1 p-2 w-16 transition-colors relative"
-                :class="activeTab === 'notifikasi' ? 'text-purple-700' : 'text-gray-400 hover:text-gray-600'">
-
-                <span class="absolute top-2 right-4 w-2 h-2 bg-red-500 rounded-full border border-white"></span>
-
-                <span class="text-[10px] font-bold">
-                    Notis
-                </span>
-
-            </button>
-
-        </nav>
-
+        <HiasanBawah />
+        <MobileBottomNav aktif="home" />
     </div>
 </template>

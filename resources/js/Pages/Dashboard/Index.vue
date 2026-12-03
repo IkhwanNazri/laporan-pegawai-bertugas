@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { usePage } from '@inertiajs/vue3'
+import { useIsMobile } from '../../composables/useIsMobile.js'
 import AppLayout from '../../Layouts/AppLayout.vue'
 import BannerAtas from '../Components/BannerAtas.vue'
 import MainTaskUser from '../Components/MainTaskUser.vue'
@@ -12,7 +13,7 @@ import MainTaskPpkj from './Parts/MainTaskPpkj.vue'
 import PegawaiBertugas from './Parts/PegawaiBertugas.vue'
 
 // Data dihantar ikut role oleh DashboardController
-defineProps({
+const props = defineProps({
     card: { type: Object, default: () => ({}) },
     events: { type: Array, default: () => [] },
     mainTask: { type: Object, default: () => ({ data: [], links: [] }) },
@@ -24,10 +25,16 @@ defineProps({
 
 const user = computed(() => usePage().props.auth?.user)
 const role = computed(() => user.value?.role)
+
+// Pegawai Bertugas di telefon dapat paparan mobile penuh (tanpa sidebar/header desktop).
+const isMobile = useIsMobile()
+const paparanMobile = computed(() => role.value === 'pegawai_bertugas' && isMobile.value)
 </script>
 
 <template>
-    <AppLayout>
+    <UserMobile v-if="paparanMobile" :user="user" :jaduals="jaduals" />
+
+    <AppLayout v-else>
         <!-- PKA -->
         <div v-if="role === 'pegawai_keselamatan_aras'" class="grid grid-cols-1 xl:grid-cols-3 gap-5">
             <div class="xl:col-span-2 space-y-10">
@@ -55,14 +62,9 @@ const role = computed(() => user.value?.role)
         </div>
 
         <!-- PEGAWAI BERTUGAS -->
-        <template v-else>
-            <div class="hidden md:block space-y-6">
-                <BannerAtas />
-                <MainTaskUser :jaduals="jaduals" />
-            </div>
-            <div class="md:hidden">
-                <UserMobile :user="user" />
-            </div>
-        </template>
+        <div v-else class="space-y-6">
+            <BannerAtas />
+            <MainTaskUser :jaduals="jaduals" />
+        </div>
     </AppLayout>
 </template>

@@ -10,6 +10,7 @@ use App\Http\Controllers\LaporanUserController;
 use App\Http\Controllers\LaporanPkaController;
 use App\Http\Controllers\Admin\BahagianController;
 use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\Admin\LantikanController;
 use App\Http\Controllers\JadualUserController;
 use App\Http\Controllers\Ppkj\PengesahanController as PpkjPengesahanController;
 use Illuminate\Support\Facades\Auth;
@@ -54,6 +55,7 @@ Route::middleware(['auth', 'role:pegawai_bertugas'])
     ->group(function () {
 
         Route::get('/laporan/laporanb', [LaporanUserController::class, 'laporanb'])->name('laporan.laporanb');
+        Route::get('/laporan/mobile', [LaporanUserController::class, 'mobile'])->name('laporan.mobile');
         Route::get('/jadual', [JadualUserController::class, 'index'])->name('jadual.index');
         Route::patch('/laporan/{id}/hantar-pka', [LaporanUserController::class, 'hantarKePka'])->name('laporan.hantar_pka');
 
@@ -142,6 +144,17 @@ Route::middleware(['auth', 'role:superadmin'])
 
         Route::resource('pengguna', UserController::class);
         Route::resource('bahagian', BahagianController::class);
+
+        // Lantikan PPKJ / PKA (pilih pegawai dari DB personel ikut jawatan)
+        Route::prefix('lantikan/{jenis}')
+            ->whereIn('jenis', array_keys(LantikanController::JENIS))
+            ->name('lantikan.')
+            ->controller(LantikanController::class)
+            ->group(function () {
+                Route::get('/', 'index')->name('index');
+                Route::post('/', 'store')->name('store');
+                Route::delete('/{user}', 'destroy')->name('destroy');
+            });
 
 });
 

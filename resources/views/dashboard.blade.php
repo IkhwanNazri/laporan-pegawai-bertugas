@@ -19,8 +19,9 @@
         </div>
 
 
-        <div class="block md:hidden">
-            @includeIf('dashboard.user-mobile')
+        {{-- Borang mobile ialah halaman penuh sendiri: route user.laporan.mobile --}}
+        <div class="block md:hidden p-5">
+            <a href="{{ route('user.laporan.mobile') }}" class="block text-center bg-blue-600 text-white font-semibold py-3 rounded-2xl">Isi Laporan Bertugas</a>
         </div>
 
     @endif
