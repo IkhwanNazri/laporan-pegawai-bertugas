@@ -39,7 +39,7 @@ class SegerakPegawai extends Command
                 'name' => $p->name,
                 'jawatan' => trim((string) $p->jawatan),
                 'gred' => trim((string) $p->gred),
-                'gred_no' => Personel::nomborGred($p->gred),
+                'gred_no' => Pegawai::nomborGred($p->gred),
                 'kategori' => Pegawai::kategoriUntuk($p->jawatan, $p->gred),
                 'aktif' => (int) $p->stat_pegawai === 1,
                 'bahagian_id' => $bahagianSistem[$p->bahagian_id],

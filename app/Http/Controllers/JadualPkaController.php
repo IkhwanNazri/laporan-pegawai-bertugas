@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Jadual;
 use App\Models\User;
 use App\Models\Bahagian;
-use App\Models\Personel;
+use App\Models\Pegawai;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\Mail;
@@ -316,21 +316,22 @@ public function reminder($id)
     }
 
     /**
-     * Borang jadual (harian / mingguan). Senarai pegawai diambil dari DB personel:
-     * pegawai aktif, bawah gred 48 (48 ke atas dikecualikan). PKA tapis ikut bahagian di borang.
+     * Borang jadual (harian / mingguan). Senarai pegawai dari jadual pegawais:
+     * aktif dan kategori layak (SUB & gred 48 ke atas dikecualikan). PKA tapis ikut bahagian di borang.
      */
     private function paparBorang(string $jenis, ?Jadual $jadual = null)
     {
-        $pegawais = Personel::where('stat_pegawai', 1)
+        $pegawais = Pegawai::aktif()->layak()
+            ->whereNotNull('bahagian_id')
             ->orderBy('name')
-            ->get(['nokp', 'name', 'jawatan', 'gred', 'bahagian_id', 'email', 'stat_pegawai'])
-            ->filter(fn (Personel $p) => $p->layakBertugas())
-            ->map(fn (Personel $p) => [
+            ->get(['nokp', 'name', 'jawatan', 'gred', 'gred_no', 'kategori', 'aktif', 'bahagian_id', 'email'])
+            ->filter(fn (Pegawai $p) => $p->layakBertugas())
+            ->map(fn (Pegawai $p) => [
                 'nokp' => $p->nokp,
                 'name' => $p->name,
                 'jawatan' => $p->jawatan,
                 'gred' => $p->gred,
-                'gred_no' => Personel::nomborGred($p->gred),
+                'gred_no' => $p->gred_no,
                 'bahagian_id' => $p->bahagian_id,
                 'email' => $p->email,
             ])
@@ -338,18 +339,15 @@ public function reminder($id)
 
         $bilangan = $pegawais->countBy('bahagian_id');
 
-        $bahagians = DB::connection('personel')->table('bahagian')
-            ->where('status_bahagian', 1)
-            ->orderByRaw('susunan_bahagian IS NULL, susunan_bahagian')
-            ->orderBy('bahagian')
-            ->get(['id', 'bahagian', 'singkatan'])
-            ->map(fn ($b) => [
+        $bahagians = Bahagian::whereIn('id', $bilangan->keys())
+            ->orderBy('nama_bahagian')
+            ->get(['id', 'nama_bahagian', 'kod_bahagian'])
+            ->map(fn (Bahagian $b) => [
                 'id' => $b->id,
-                'nama' => $b->bahagian,
-                'singkatan' => $b->singkatan,
-                'bilangan' => $bilangan[$b->id] ?? 0,
+                'nama' => $b->nama_bahagian,
+                'singkatan' => $b->kod_bahagian,
+                'bilangan' => $bilangan[$b->id],
             ])
-            ->filter(fn ($b) => $b['bilangan'] > 0)
             ->values();
 
         return Inertia::render('PKA/Jadual/Form', [
@@ -357,7 +355,7 @@ public function reminder($id)
             'bahagians' => $bahagians,
             'pegawais' => $pegawais,
             'senaraiAras' => self::ARAS,
-            'gredDikecualikan' => Personel::GRED_DIKECUALIKAN,
+            'gredDikecualikan' => Pegawai::GRED_DIKECUALIKAN,
             'jadual' => $jadual ? [
                 'id' => $jadual->id,
                 'pegawai_nokp' => $jadual->pegawai?->no_ic,
@@ -371,13 +369,13 @@ public function reminder($id)
         ]);
     }
 
-    private function personelLayak(string $nokp, string $medan): Personel
+    private function personelLayak(string $nokp, string $medan): Pegawai
     {
-        $personel = Personel::where('nokp', $nokp)->first();
+        $personel = Pegawai::where('nokp', $nokp)->first();
 
         if (! $personel || ! $personel->layakBertugas()) {
             throw ValidationException::withMessages([
-                $medan => 'Pegawai dipilih tidak aktif atau bergred ' . Personel::GRED_DIKECUALIKAN . ' ke atas (dikecualikan).',
+                $medan => 'Pegawai dipilih tidak aktif atau bergred ' . Pegawai::GRED_DIKECUALIKAN . ' ke atas (dikecualikan).',
             ]);
         }
 

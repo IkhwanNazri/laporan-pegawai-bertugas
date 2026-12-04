@@ -3,8 +3,8 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Pegawai;
 use App\Models\PengecualianBertugas;
-use App\Models\Personel;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -12,7 +12,7 @@ use Illuminate\Support\Str;
 use Inertia\Inertia;
 
 /**
- * Lantik PPKJ / PKA ikut bahagian, dari senarai pegawai dalam DB personel.
+ * Lantik PPKJ / PKA ikut bahagian, dari senarai pegawai dalam jadual pegawais.
  * {jenis} dalam URL: ppkj | pka
  */
 class LantikanController extends Controller
@@ -22,7 +22,7 @@ class LantikanController extends Controller
             'role' => 'penolong_pegawai_keselamatan_jabatan',
             'singkatan' => 'PPKJ',
             'nama' => 'Penolong Pegawai Keselamatan Jabatan',
-            'jawatan_dicadangkan' => Personel::JAWATAN_PPKJ,
+            'jawatan_dicadangkan' => Pegawai::JAWATAN_SUB,
         ],
         'pka' => [
             'role' => 'pegawai_keselamatan_aras',
@@ -72,7 +72,7 @@ class LantikanController extends Controller
         $config = self::JENIS[$jenis];
         $data = $request->validate(['nokp' => 'required|string|max:20']);
 
-        $pegawai = Personel::where('nokp', $data['nokp'])->where('stat_pegawai', 1)->firstOrFail();
+        $pegawai = Pegawai::where('nokp', $data['nokp'])->where('aktif', true)->firstOrFail();
         $user = User::where('no_ic', $pegawai->nokp)->first();
 
         if ($user && ! in_array($user->role, [self::PEGAWAI_BERTUGAS, $config['role']], true)) {
@@ -103,7 +103,7 @@ class LantikanController extends Controller
     public function kecualikan(Request $request)
     {
         $data = $request->validate(['nokp' => 'required|string|max:20']);
-        $pegawai = Personel::where('nokp', $data['nokp'])->firstOrFail();
+        $pegawai = Pegawai::where('nokp', $data['nokp'])->firstOrFail();
 
         PengecualianBertugas::updateOrCreate(
             ['nokp' => $pegawai->nokp],
@@ -121,7 +121,7 @@ class LantikanController extends Controller
         return back()->with('success', "{$rekod->nama} boleh dijadualkan semula.");
     }
 
-    private function lantik(Personel $pegawai, ?User $user, string $role): void
+    private function lantik(Pegawai $pegawai, ?User $user, string $role): void
     {
         if ($user) {
             $user->update([
@@ -142,17 +142,17 @@ class LantikanController extends Controller
     }
 
     /**
-     * Semua pegawai aktif berserta bahagian (personel) dan akaun sistem (jika ada).
+     * Semua pegawai aktif berserta bahagian sistem dan akaun sistem (jika ada).
      */
     private function pegawaiAktif(): Collection
     {
-        $pegawais = Personel::query()
-            ->leftJoin('bahagian as b', 'b.id', '=', 'pegawais.bahagian_id')
-            ->where('pegawais.stat_pegawai', 1)
+        $pegawais = Pegawai::query()
+            ->leftJoin('bahagians as b', 'b.id', '=', 'pegawais.bahagian_id')
+            ->where('pegawais.aktif', true)
             ->orderBy('pegawais.name')
             ->get([
-                'pegawais.nokp', 'pegawais.name', 'pegawais.jawatan', 'pegawais.gred',
-                'b.id as bahagian_id', 'b.singkatan', 'b.bahagian as nama_bahagian', 'b.susunan_bahagian',
+                'pegawais.nokp', 'pegawais.name', 'pegawais.jawatan', 'pegawais.gred', 'pegawais.kategori',
+                'b.id as bahagian_id', 'b.kod_bahagian as singkatan', 'b.nama_bahagian',
             ]);
 
         $users = User::whereIn('no_ic', $pegawais->pluck('nokp'))->get(['id', 'no_ic', 'role'])->keyBy('no_ic');
@@ -171,14 +171,13 @@ class LantikanController extends Controller
                 'id' => $ahli->first()->bahagian_id,
                 'singkatan' => $ahli->first()->singkatan ?: '-',
                 'nama' => $ahli->first()->nama_bahagian ?: 'Tiada Bahagian',
-                'susunan' => $ahli->first()->susunan_bahagian,
                 'pegawai' => $ahli->map(fn ($p) => [
-                    ...$p->only('nokp', 'name', 'jawatan', 'gred', 'user_id', 'role'),
+                    ...$p->only('nokp', 'name', 'jawatan', 'gred', 'kategori', 'user_id', 'role'),
                     'kecuali_gred' => $p->dikecualikanIkutGred(),
                     'dikecualikan' => PengecualianBertugas::adakah((string) $p->nokp),
                 ])->values(),
             ])
-            ->sortBy([['susunan', 'asc'], ['nama', 'asc']])
+            ->sortBy('nama')
             ->values();
     }
 

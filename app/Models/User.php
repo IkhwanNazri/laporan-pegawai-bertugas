@@ -56,15 +56,16 @@ class User extends Authenticatable
     }
 
     /**
-     * Data pegawai dari DB personel (pegawais.nokp = users.no_ic).
+     * Rekod pegawai dalam jadual pegawais sistem (pegawais.nokp = users.no_ic).
+     * Nama `personel` dikekalkan kerana banyak kod sedia ada guna $user->personel.
      */
     public function personel()
     {
-        return $this->belongsTo(Personel::class, 'no_ic', 'nokp');
+        return $this->belongsTo(Pegawai::class, 'no_ic', 'nokp');
     }
 
     /**
-     * E-mel sebenar untuk dihantar: utamakan e-mel dalam DB personel,
+     * E-mel sebenar untuk dihantar: utamakan e-mel dalam rekod pegawai,
      * jika tiada guna e-mel akaun sistem.
      */
     public function emailRasmi(): ?string

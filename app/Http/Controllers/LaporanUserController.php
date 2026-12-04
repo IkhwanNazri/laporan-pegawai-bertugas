@@ -133,33 +133,21 @@ class LaporanUserController extends Controller
     }
 
     /**
-     * Calon pegawai terakhir / pengganti: pegawai aktif dalam DB personel yang layak bertugas
-     * (bawah gred 48), bagi bahagian jadual user. bahagian_id = id bahagian sistem (jaduals.bahagian_id).
+     * Calon pegawai terakhir / pengganti: pegawai aktif kategori layak (bawah gred 48)
+     * dalam jadual pegawais, bagi bahagian jadual user. bahagian_id = id bahagian sistem.
      */
     private function senaraiPengganti(\Illuminate\Support\Collection $bahagianIds): \Illuminate\Support\Collection
     {
-        $namaKeId = \App\Models\Bahagian::whereIn('id', $bahagianIds)->get(['id', 'nama_bahagian'])
-            ->mapWithKeys(fn ($b) => [\Illuminate\Support\Str::upper(trim($b->nama_bahagian)) => $b->id]);
-
-        if ($namaKeId->isEmpty()) {
-            return collect();
-        }
-
-        // Padankan bahagian personel dengan bahagian sistem ikut nama (sama seperti Personel::bahagianSistem)
-        $personelKeSistem = \Illuminate\Support\Facades\DB::connection('personel')->table('bahagian')->get(['id', 'bahagian'])
-            ->mapWithKeys(fn ($b) => [$b->id => $namaKeId[\Illuminate\Support\Str::upper(trim($b->bahagian))] ?? null])
-            ->filter();
-
-        return \App\Models\Personel::where('stat_pegawai', 1)
-            ->whereIn('bahagian_id', $personelKeSistem->keys())
+        return \App\Models\Pegawai::aktif()->layak()
+            ->whereIn('bahagian_id', $bahagianIds)
             ->where('nokp', '!=', (string) Auth::user()->no_ic)
             ->orderBy('name')
-            ->get(['nokp', 'name', 'jawatan', 'gred', 'bahagian_id', 'stat_pegawai'])
+            ->get(['nokp', 'name', 'jawatan', 'kategori', 'aktif', 'bahagian_id'])
             ->filter(fn ($p) => $p->layakBertugas())
             ->map(fn ($p) => [
                 'name' => $p->name,
                 'jawatan' => $p->jawatan,
-                'bahagian_id' => $personelKeSistem[$p->bahagian_id],
+                'bahagian_id' => $p->bahagian_id,
             ])
             ->values();
     }

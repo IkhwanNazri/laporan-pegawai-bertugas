@@ -3,7 +3,6 @@
 namespace App\Http\Requests\Auth;
 
 use App\Models\Pegawai;
-use App\Models\Personel;
 use App\Models\User;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -46,7 +45,7 @@ class LoginRequest extends FormRequest
 
     /**
      * Log masuk guna No. KP sahaja.
-     * 1. Cari dalam DB personel (jadual pegawais).
+     * 1. Cari dalam jadual pegawais sistem.
      * 2. Jika belum ada dalam users sistem ini, cipta secara automatik.
      * 3. Akaun sedia ada dalam users (cth. superadmin) masih boleh log masuk.
      *
@@ -63,9 +62,9 @@ class LoginRequest extends FormRequest
         }
 
         $noIc = $this->noIc();
-        $pegawai = Personel::where('nokp', $noIc)->first();
+        $pegawai = Pegawai::where('nokp', $noIc)->first();
 
-        if ($pegawai && (int) $pegawai->stat_pegawai !== 1) {
+        if ($pegawai && ! $pegawai->aktif) {
             $this->fail('Akaun pegawai ini tidak aktif.');
         }
 
@@ -73,8 +72,7 @@ class LoginRequest extends FormRequest
 
         // Gred 48 ke atas (bukan SUB) tidak bertugas, jadi tiada akaun baru dicipta.
         // Yang sudah ada akaun (cth. dilantik PKA) masih boleh log masuk.
-        if (! $user && $pegawai
-            && Pegawai::kategoriUntuk($pegawai->jawatan, $pegawai->gred) === Pegawai::KATEGORI_DIKECUALIKAN) {
+        if (! $user && $pegawai && ! $pegawai->bolehDapatAkaun()) {
             $this->fail('Pegawai gred 48 ke atas dikecualikan daripada tugas Pegawai Bertugas dan tidak memerlukan akaun. Hubungi PKA bahagian anda jika anda dilantik.');
         }
 
