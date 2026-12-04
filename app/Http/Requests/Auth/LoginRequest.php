@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Models\Pegawai;
 use App\Models\Personel;
 use App\Models\User;
 use Illuminate\Auth\Events\Lockout;
@@ -69,6 +70,13 @@ class LoginRequest extends FormRequest
         }
 
         $user = User::where('no_ic', $noIc)->first();
+
+        // Gred 48 ke atas (bukan SUB) tidak bertugas, jadi tiada akaun baru dicipta.
+        // Yang sudah ada akaun (cth. dilantik PKA) masih boleh log masuk.
+        if (! $user && $pegawai
+            && Pegawai::kategoriUntuk($pegawai->jawatan, $pegawai->gred) === Pegawai::KATEGORI_DIKECUALIKAN) {
+            $this->fail('Pegawai gred 48 ke atas dikecualikan daripada tugas Pegawai Bertugas dan tidak memerlukan akaun. Hubungi PKA bahagian anda jika anda dilantik.');
+        }
 
         // Kali pertama login: cipta akaun dengan role & bahagian ikut data personel.
         // Selepas itu role tidak diubah lagi, supaya superadmin boleh tukar secara manual.
