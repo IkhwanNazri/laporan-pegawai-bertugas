@@ -14,7 +14,7 @@ use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\LantikanController;
 use App\Http\Controllers\JadualUserController;
 use App\Http\Controllers\EmailController;
-use App\Http\Controllers\Ppkj\PengesahanController as PpkjPengesahanController;
+use App\Http\Controllers\ppkj\PengesahanController as PpkjPengesahanController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Notifications\Messages\MailMessage;
 use Inertia\Inertia;

@@ -33,7 +33,7 @@
 
                         <!-- Logo -->
                         <div class="flex justify-center mb-6">
-                            <img src="{{ asset('asset/logo.png') }}" alt="Logo Sistem"
+                            <img src="{{ asset('asset/logo.PNG') }}" alt="Logo Sistem"
                                  class="h-16 object-contain"
                                  onerror="this.style.display='none'">
                         </div>
