@@ -110,8 +110,8 @@ onBeforeUnmount(() => {
 
                     <div class="relative pl-7 space-x-3 gap-3">
                         <span class="absolute left-0 top-1 bottom-1 w-[5px] rounded-full bg-[#f5b70a]"></span>
-                        <p class="slide-in delay-1 text-3xl xl:text-4xl font-bold tracking-[0.42em] text-white"
-                            style="font-family: 'OpenSauceOne', sans-serif;">LAPORAN</p>
+                        <p class="slide-in delay-1 text-3xl xl:text-4xl font-bold  text-white"
+                            style="font-family: 'OpenSauceOne', sans-serif;">Sistem</p>
                         <h1 class="slide-in delay-2 text-6xl xl:text-7xl font-extrabold leading-none tracking-tight mt-1 text-white drop-shadow-[0_4px_18px_rgba(0,0,0,0.35)]"
                             style="font-family: 'Montserrat', sans-serif;">
                             PEGAWAI</h1>

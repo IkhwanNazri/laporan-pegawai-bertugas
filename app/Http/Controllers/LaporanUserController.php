@@ -22,15 +22,36 @@ class LaporanUserController extends Controller
         $userId = Auth::id();
 
         // Cari laporan di mana jadual terikat dengan User ini (sebagai pegawai bertugas atau pegawai ganti)
-        $laporans = LaporanBertugas::with(['jadual.bahagian', 'jadual.pegawai', 'jadual.pegawaiGanti'])
+        $query = LaporanBertugas::with(['jadual.bahagian', 'jadual.pegawai', 'jadual.pegawaiGanti'])
             ->whereHas('jadual', function ($q) use ($userId) {
     $q->where('user_id', $userId)
       ->orWhere('pegawai_ganti_id', $userId);
 })
-            ->orderBy('created_at', 'desc')
-            ->paginate(10);
+            ->orderBy('created_at', 'desc');
 
-        return Inertia::render('Laporan/User/Index', ['laporans' => $laporans]);
+        $laporans = (clone $query)->paginate(10);
+
+        // Versi mobile: semua laporan dalam satu senarai ringkas (tapis dibuat di telefon)
+        $senarai = $query->get()->map(fn ($l) => [
+            'id' => $l->id,
+            'kod_laporan' => $l->kod_laporan,
+            'status' => $l->status_pengesahan,
+            'ulasan' => $l->ulasan,
+            'ulasan_ppkj' => $l->ulasan_ppkj,
+            'catatan_tambahan' => $l->catatan_tambahan,
+            'nama_pegawai_terakhir' => $l->nama_pegawai_terakhir,
+            'dihantar_pada' => optional($l->created_at)->toIso8601String(),
+            'jenis' => $l->jadual?->jenis ?? 'harian',
+            'tarikh' => $l->jadual?->tarikh,
+            'tarikh_mula' => $l->jadual?->tarikh_mula ?? $l->jadual?->tarikh,
+            'tarikh_tamat' => $l->jadual?->tarikh_tamat ?? $l->jadual?->tarikh,
+            'aras' => $l->jadual?->aras,
+            'kod_bahagian' => $l->jadual?->bahagian?->kod_bahagian,
+            'bahagian' => $l->jadual?->bahagian?->nama_bahagian,
+            'sebagai_pengganti' => $l->jadual?->pegawai_ganti_id === $userId,
+        ]);
+
+        return Inertia::render('Laporan/User/Index', ['laporans' => $laporans, 'senarai' => $senarai]);
     }
 
     public function create(Request $request)

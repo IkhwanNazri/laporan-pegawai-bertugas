@@ -29,6 +29,7 @@ const MENU_PINTAS = [
 
 // Fail dalam public/ (bukan dibundle oleh Vite, jadi guna :src)
 const LATAR_KPN = '/asset/kpn.png'
+const LOGO_KPN = '/asset/logo.PNG'
 const KALENDAR_3D = '/asset/biru%203d.png'
 const KALENDAR_LATAR = '/asset/calendar.png' // corak pudar di belakang kad Tugas Hari Ini
 // Ikon pudar di belakang kad bento
@@ -158,11 +159,12 @@ const kadTugas = computed(() => {
         class="relative isolate mx-auto min-h-[100dvh] w-full max-w-md overflow-x-hidden bg-[#f4f8fe] font-jakarta text-[#0e1e3b] antialiased pb-32">
 
         <!-- Latar bangunan KPN (pudar ke bawah) + cahaya lembut -->
-        <div aria-hidden="true" class="pointer-events-none absolute inset-x-0 top-0 h-[360px] overflow-hidden">
-            <img :src="LATAR_KPN" alt="" class="absolute inset-0 size-full object-cover object-[72%_bottom]
-                    [mask-image:linear-gradient(to_bottom,black_60%,transparent)]">
+        <!-- Gambar penuh hingga kad Tugas Hari Ini (~250px), kemudian pudar perlahan hingga 520px -->
+        <div aria-hidden="true" class="pointer-events-none absolute inset-x-0 top-0 h-[520px] overflow-hidden
+                [mask-image:linear-gradient(to_bottom,black_250px,transparent)]">
+            <img :src="LATAR_KPN" alt="" class="absolute inset-0 size-full object-cover object-[72%_bottom]">
             <!-- Lapisan biru gelap supaya teks putih di atas gambar jelas -->
-            <div class="absolute inset-0 bg-gradient-to-b from-[#0b2a6b]/75 via-[#0f3a8a]/50 via-55% to-[#f4f8fe]">
+            <div class="absolute inset-0 bg-gradient-to-b from-[#0b2a6b]/75 via-[#0f3a8a]/45 via-60% to-[#0f3a8a]/10">
             </div>
         </div>
 
@@ -189,10 +191,18 @@ const kadTugas = computed(() => {
 
         <main class="relative mt-5 space-y-6 px-5">
 
-            <div class="flex items-end justify-between gap-3 px-1">
+            <!-- Jata + nama kementerian -->
+            <div class="flex items-center gap-2.5 px-1 drop-shadow-[0_2px_8px_rgba(11,42,107,0.35)]">
+                <img :src="LOGO_KPN" alt="Jata Kementerian Perpaduan Negara" class="h-10 w-auto shrink-0">
+                <p class="text-[11px] font-bold uppercase leading-tight tracking-[0.08em] text-white">
+                    Kementerian<br>Perpaduan Negara
+                </p>
+            </div>
+
+            <div class="!mt-3 flex items-end justify-between gap-3 px-1">
                 <h3
                     class="text-[34px] font-extrabold leading-[1.05] tracking-[-0.03em] text-white drop-shadow-[0_2px_8px_rgba(11,42,107,0.35)]">
-                    Laporan<br>Pegawai<br><span class="text-white ">Bertugas</span>
+                    Sistem<br>Pegawai<br><span class="text-white ">Bertugas</span>
                 </h3>
 
                 <!-- Jam: jam bergaris luar, minit penuh; tarikh & hari di bawah -->
@@ -378,7 +388,7 @@ const kadTugas = computed(() => {
                             <span class="min-w-0 flex-1">
                                 <span class="flex items-baseline gap-1.5">
                                     <span class="text-[18px] font-bold leading-none tabular-nums">{{ peratus(j)
-                                        }}%</span>
+                                    }}%</span>
                                     <span class="truncate text-[13px] text-[#5a6a85]">{{ statusLaporan(j).baki }}</span>
                                 </span>
                                 <!-- Bar diisi ikut langkah pengesahan -->
@@ -411,9 +421,8 @@ const kadTugas = computed(() => {
                         <span class="text-[14px] font-semibold">{{ hariDipilih.jadual.aras ?? '-' }}</span>
                     </div>
                     <div class="flex items-center justify-between gap-4 py-3">
-                        <span class="text-[13px] text-[#5a6a85]">Peranan</span>
-                        <span class="text-[14px] font-semibold">{{ hariDipilih.jadual.pegawai_ganti_id === user?.id ?
-                            'Pegawai ganti' : 'Pegawai bertugas' }}</span>
+                        <span class="text-[13px] text-[#5a6a85]">Waktu</span>
+                        <span class="text-[14px] font-semibold">6.00 petang</span>
                     </div>
                 </div>
 
@@ -427,9 +436,9 @@ const kadTugas = computed(() => {
                     </span>
                     <span class="min-w-0">
                         <span class="block text-[14px] font-semibold">Laporan dihantar · {{ peratus(hariDipilih.jadual)
-                        }}%</span>
+                            }}%</span>
                         <span class="block text-[12px] text-[#5a6a85]">{{ statusLaporan(hariDipilih.jadual).baki
-                        }}</span>
+                            }}</span>
                     </span>
                 </div>
                 <a v-else-if="hariDipilih.tarikh <= hariIni"

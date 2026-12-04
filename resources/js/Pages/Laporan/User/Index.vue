@@ -1,10 +1,20 @@
 <script setup>
-import { useForm } from '@inertiajs/vue3'
+import { computed } from 'vue'
+import { useForm, usePage } from '@inertiajs/vue3'
 import AppLayout from '../../../Layouts/AppLayout.vue'
 import Pagination from '../../Components/Pagination.vue'
+import LaporanMobile from './LaporanMobile.vue'
+import { useIsMobile } from '../../../composables/useIsMobile.js'
 import { formatTarikh, ringkas } from '../statusLaporan.js'
 
-defineProps({ laporans: { type: Object, required: true } })
+defineProps({
+    laporans: { type: Object, required: true },
+    senarai: { type: Array, default: () => [] }, // semua laporan, untuk versi mobile
+})
+
+// Pegawai Bertugas di telefon dapat senarai laporan versi mobile
+const isMobile = useIsMobile()
+const paparanMobile = computed(() => usePage().props.auth?.user?.role === 'pegawai_bertugas' && isMobile.value)
 
 const forms = {}
 const ulasanForm = (laporan) => (forms[laporan.id] ??= useForm({ ulasan: laporan.ulasan ?? '' }))
@@ -19,7 +29,9 @@ const badge = {
 </script>
 
 <template>
-    <AppLayout title="Senarai Laporan Saya">
+    <LaporanMobile v-if="paparanMobile" :senarai="senarai" />
+
+    <AppLayout v-else title="Senarai Laporan Saya">
         <div class="bg-white shadow-sm rounded-2xl border border-gray-100 p-6">
             <div class="overflow-x-auto">
                 <table class="w-full text-left border-collapse">
