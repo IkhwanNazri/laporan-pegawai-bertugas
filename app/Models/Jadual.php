@@ -10,7 +10,12 @@ class Jadual extends Model
     use HasUuids;
 
     protected $fillable = [
-        'bahagian_id', 'user_id', 'tarikh', 'aras', 'pegawai_ganti_id', 'no_telefon','jenis','tarikh_mula','tarikh_tamat'
+        'bahagian_id', 'user_id', 'tarikh', 'aras', 'pegawai_ganti_id', 'no_telefon','jenis','tarikh_mula','tarikh_tamat',
+        'emel_status', 'emel_dihantar_ke', 'emel_dihantar_pada', 'emel_bilangan',
+    ];
+
+    protected $casts = [
+        'emel_dihantar_pada' => 'datetime',
     ];
 
     public function bahagian()

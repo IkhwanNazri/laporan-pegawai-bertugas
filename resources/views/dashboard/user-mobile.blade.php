@@ -46,6 +46,7 @@
         'pendek' => \Carbon\Carbon::parse($j->tarikh)->locale('ms')->translatedFormat('j M Y'),
         'lokasi' => trim('Aras ' . ($j->aras ?? '-') . ' · ' . ($j->bahagian->nama_bahagian ?? 'Ibu Pejabat KPN, Putrajaya')),
         'kod' => $j->bahagian->kod_bahagian ?? '',
+        'bahagian_id' => $j->bahagian_id,
     ])->values();
 
     $muatAwal = [
@@ -83,7 +84,6 @@
                 { nilai: '/', tajuk: 'Ya', huraian: 'Ya, telah diperiksa dan dalam keadaan baik.' },
                 { nilai: 'X', tajuk: 'Tidak', huraian: 'Terdapat isu atau perkara tidak selamat.' },
             ],
-            bahagianTerakhir: '',
             menghantar: false,
             senaraiBuka: false,
             catatanBuka: false,
@@ -91,15 +91,19 @@
             init() {
                 this.$watch('langkah', () => window.scrollTo({ top: 0, behavior: 'smooth' }))
                 this.$watch('indeks', () => { window.scrollTo({ top: 0, behavior: 'smooth' }); this.catatanBuka = false })
-                this.$watch('bahagianTerakhir', () => (this.pegawaiTerakhir = ''))
+                // Tukar tarikh (jadual lain bahagian) -> kosongkan pengganti yang tidak lagi dalam senarai
+                this.$watch('jadualId', () => {
+                    if (!this.penggantiBahagian.some((p) => p.name === this.pegawaiTerakhir)) this.pegawaiTerakhir = ''
+                })
             },
 
             get jadual() { return this.jaduals.find((j) => String(j.id) === String(this.jadualId)) ?? null },
             get jumlahSoalan() { return this.soalan.length },
             get skrinAkhir() { return this.indeks === this.jumlahSoalan },
             get semasa() { return this.soalan[this.indeks] ?? null },
-            get pegawaiIkutBahagian() {
-                return this.bahagianTerakhir ? this.pegawais.filter((p) => String(p.bahagian_id) === String(this.bahagianTerakhir)) : []
+            // Pegawai terakhir / pengganti: bahagian yang sama dengan jadual dipilih
+            get penggantiBahagian() {
+                return this.jadual ? this.pegawais.filter((p) => String(p.bahagian_id) === String(this.jadual.bahagian_id)) : []
             },
             get bilangan() {
                 const nilai = Object.values(this.jawapan)
@@ -290,13 +294,31 @@
                     </div>
                 </div>
 
-                <div class="{{ $baris }}">
+                {{-- Pegawai terakhir / pengganti (pilihan): ikut bahagian jadual --}}
+                <label class="{{ $baris }} relative">
+                    <svg class="size-[22px] shrink-0 text-[#1f3a63]" fill="currentColor" viewBox="0 0 24 24"><path d="M16 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM8 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zm0 2c-2.7 0-8 1.3-8 4v3h10v-3c0-1.1.5-2.1 1.3-2.9C10.2 13.4 9 13 8 13zm8 0c-2.7 0-8 1.3-8 4v3h16v-3c0-2.7-5.3-4-8-4z"/></svg>
+                    <div class="min-w-0 flex-1">
+                        <p class="text-[12px] text-[#5a6a85]">Nama Pegawai Terakhir / Pengganti <span class="italic">(Pilihan)</span></p>
+                        <p class="truncate text-[15px] leading-5 font-medium" :class="pegawaiTerakhir ? '' : 'text-[#8a97ad]'"
+                            x-text="pegawaiTerakhir || (penggantiBahagian.length ? 'Tiada / pilih pegawai' : 'Tiada pegawai dalam bahagian')"></p>
+                    </div>
+                    <svg class="size-[22px] shrink-0 text-[#1f3a63]" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg>
+                    <select name="nama_pegawai_terakhir" x-model="pegawaiTerakhir" :disabled="!penggantiBahagian.length"
+                        class="absolute inset-0 opacity-0" aria-label="Pilih nama pegawai terakhir atau pengganti">
+                        <option value="">Tiada</option>
+                        <template x-for="p in penggantiBahagian" :key="p.name">
+                            <option :value="p.name" x-text="p.jawatan ? `${p.name} (${p.jawatan})` : p.name" :selected="p.name === pegawaiTerakhir"></option>
+                        </template>
+                    </select>
+                </label>
+
+                {{-- <div class="{{ $baris }}">
                     <svg class="size-[22px] shrink-0 text-[#1f3a63]" fill="currentColor" viewBox="0 0 24 24"><path d="M10 3h4a2 2 0 012 2v1h3a2 2 0 012 2v3H3V8a2 2 0 012-2h3V5a2 2 0 012-2zm0 3h4V5h-4v1zM3 13h7v1a1 1 0 001 1h2a1 1 0 001-1v-1h7v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5z"/></svg>
                     <div class="min-w-0 flex-1">
                         <p class="text-[12px] text-[#5a6a85]">Jawatan</p>
                         <p class="truncate text-[15px] leading-5 font-medium">Pegawai Bertugas</p>
                     </div>
-                </div>
+                </div> --}}
 
                 {{-- Tarikh: pilih jadual jika lebih dari satu --}}
                 <label class="{{ $baris }} relative">
@@ -510,23 +532,11 @@
                                 <textarea name="catatan_tambahan" x-model="catatanTambahan" rows="2" placeholder="Catatan tambahan..."
                                     class="w-full rounded-xl border-[#d5deea] bg-[#f3f6fb] px-3.5 py-2.5 text-[15px] focus:border-[#3a86f5] focus:ring-[#3a86f5]"></textarea>
                             </div>
-                            <div>
-                                <label class="mb-1.5 block text-[13px] font-semibold">Nama Pegawai Terakhir</label>
-                                <select x-model="bahagianTerakhir" class="w-full h-11 rounded-xl border-[#d5deea] bg-[#f3f6fb] text-[15px] focus:border-[#3a86f5] focus:ring-[#3a86f5]">
-                                    <option value="">-- Pilih Bahagian --</option>
-                                    @foreach ($bahagians as $b)
-                                        <option value="{{ $b->id }}">{{ $b->kod_bahagian }} - {{ $b->nama_bahagian }}</option>
-                                    @endforeach
-                                </select>
-                                <select name="nama_pegawai_terakhir" x-model="pegawaiTerakhir" :disabled="!bahagianTerakhir"
-                                    class="mt-2 w-full h-11 rounded-xl border-[#d5deea] bg-[#f3f6fb] text-[15px] focus:border-[#3a86f5] focus:ring-[#3a86f5] disabled:opacity-60">
-                                    <option value="">-- Pilih Nama Pegawai --</option>
-                                    <template x-for="p in pegawaiIkutBahagian" :key="p.id">
-                                        <option :value="p.name" x-text="p.name"></option>
-                                    </template>
-                                </select>
-                                <p class="mt-1 text-[11px] text-[#8a97ad]">PKA akan dimaklumkan jika pegawai terakhir dipilih.</p>
-                            </div>
+                            <p class="text-[12px] text-[#5a6a85]">
+                                Pegawai terakhir:
+                                <strong class="text-[#0e1e3b]" x-text="pegawaiTerakhir || 'Tiada'"></strong>
+                                · <button type="button" class="font-semibold text-[#1a6bf0]" @click="langkah = 1">Ubah di Maklumat Asas</button>
+                            </p>
                         </div>
                     </div>
                 </template>

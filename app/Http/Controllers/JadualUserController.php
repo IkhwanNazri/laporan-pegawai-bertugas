@@ -27,8 +27,27 @@ class JadualUserController extends Controller
             ->orderBy('tarikh', 'desc')
             ->paginate(10);
 
-        // Halakan ke fail resources/views/user/jadual/index.blade.php
-        return Inertia::render('Jadual/User/Index',['jaduals'=>$jaduals]);
+        // Versi mobile: semua jadual (bilangan kecil bagi seorang pegawai) untuk kalendar & senarai
+        $senarai = Jadual::with(['bahagian', 'pegawai', 'pegawaiGanti', 'laporan'])
+            ->where(fn ($q) => $q->where('user_id', $userId)->orWhere('pegawai_ganti_id', $userId))
+            ->orderBy('tarikh')
+            ->get()
+            ->map(fn (Jadual $j) => [
+                'id' => $j->id,
+                'jenis' => $j->jenis === 'mingguan' ? 'mingguan' : 'harian',
+                'tarikh' => $j->tarikh,
+                'tarikh_mula' => $j->tarikh_mula ?? $j->tarikh,
+                'tarikh_tamat' => $j->tarikh_tamat ?? $j->tarikh,
+                'aras' => $j->aras,
+                'bahagian' => $j->bahagian?->nama_bahagian,
+                'kod_bahagian' => $j->bahagian?->kod_bahagian,
+                'pegawai' => $j->pegawai?->name,
+                'pegawai_ganti' => $j->pegawaiGanti?->name,
+                'sebagai_pengganti' => (int) $j->pegawai_ganti_id === (int) $userId && (int) $j->user_id !== (int) $userId,
+                'status_laporan' => $j->laporan?->status_pengesahan,
+            ]);
+
+        return Inertia::render('Jadual/User/Index', ['jaduals' => $jaduals, 'senarai' => $senarai]);
     }
     //   public function create()
     // {

@@ -44,10 +44,10 @@
                         <label class="block text-sm font-medium text-gray-700">Aras</label>
                         <input type="text" name="aras" placeholder="Contoh: Aras 6" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-purple-500 focus:ring-purple-500" required>
                     </div>
-                    <div>
+                    {{-- <div>
                         <label class="block text-sm font-medium text-gray-700">No Telefon</label>
                         <input type="text" name="no_telefon" placeholder="Contoh: 012-3456789" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-purple-500 focus:ring-purple-500" required>
-                    </div>
+                    </div> --}}
 
                     <div>
                         <label class="block text-sm font-medium text-gray-700">Pegawai Ganti (Pilihan)</label>

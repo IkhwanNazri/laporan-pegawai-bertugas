@@ -4,6 +4,7 @@ import MobileBottomNav from '../Components/MobileBottomNav.vue'
 import HiasanBawah from '../Components/HiasanBawah.vue'
 import BottomSheet from '../Components/BottomSheet.vue'
 import { usePage } from '@inertiajs/vue3'
+import { notifikasiLangsung } from '../../composables/notifikasiLangsung.js'
 
 const props = defineProps({
     user: { type: Object, default: null },
@@ -61,7 +62,38 @@ const tarikh = (j) => {
 
 const tugasHariIni = computed(() => props.jaduals.find(j => tarikh(j).getTime() === hariIni.getTime()))
 // Jadual lepas yang belum dilaporkan (tugas hari ini sudah ada butang sendiri)
-const tertunggak = computed(() => props.jaduals.filter(j => !j.laporan && tarikh(j) < hariIni))
+
+// Kad status (bento kiri):
+// - merah  : ada tugasan perlu tindakan (jadual hari ini / lepas tanpa laporan, atau laporan dipulangkan PKA)
+// - kuning : tiada tindakan sekarang, tetapi ada jadual baharu daripada PKA yang akan datang
+// - hijau  : semua beres
+const STATUS_PERLU_TINDAKAN = ['menunggu_tindakan_user', 'ditolak']
+const perluTindakan = computed(() => props.jaduals.filter(j =>
+    (!j.laporan && tarikh(j) <= hariIni) || STATUS_PERLU_TINDAKAN.includes(j.laporan?.status_pengesahan)))
+const tugasanBaharu = computed(() => props.jaduals.filter(j => !j.laporan && tarikh(j) > hariIni))
+const kadStatus = computed(() => {
+    if (perluTindakan.value.length) {
+        const dipulangkan = perluTindakan.value.some(j => STATUS_PERLU_TINDAKAN.includes(j.laporan?.status_pengesahan))
+        return {
+            bil: perluTindakan.value.length, lencana: 'Perlu tindakan', ikon: 'triangle-exclamation',
+            teks: dipulangkan ? 'laporan perlu tindakan anda' : 'laporan belum dihantar',
+            pautan: '/user/laporan/mobile', cta: 'Hantar', amaran: true,
+            latar: 'bg-gradient-to-br from-[#f43f5e] via-[#fb6f7f] to-[#ffb3ae] shadow-lg shadow-rose-300',
+        }
+    }
+    if (tugasanBaharu.value.length) {
+        return {
+            bil: tugasanBaharu.value.length, lencana: 'Tugasan baharu', ikon: 'calendar-days',
+            teks: 'jadual bertugas akan datang', pautan: '/user/jadual', cta: 'Lihat', amaran: false,
+            latar: 'bg-gradient-to-br from-[#f59e0b] via-[#fbbf24] to-[#fde68a] shadow-lg shadow-amber-200',
+        }
+    }
+    return {
+        bil: 0, lencana: 'Selesai', ikon: 'circle-check', teks: 'Semua laporan telah dihantar',
+        pautan: '/user/laporan', cta: null, amaran: false,
+        latar: 'bg-gradient-to-br from-[#10b981] via-[#34c995] to-[#a7ecd0] shadow-lg shadow-emerald-200',
+    }
+})
 const akanDatang = computed(() => props.jaduals.filter(j => tarikh(j) > hariIni).slice(0, 5))
 const jumlahLaporan = computed(() => props.jaduals.filter(j => j.laporan).length)
 const laporanTerkini = computed(() =>
@@ -105,7 +137,8 @@ const tajukHariDipilih = computed(() => hariDipilih.value?.tarikh
     .toLocaleDateString('ms-MY', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) ?? '')
 
 // Bell: bilangan e-mel/notifikasi belum dibaca (dikongsi oleh HandleInertiaRequests)
-const belumDibaca = computed(() => usePage().props.unreadCount ?? 0)
+// Dikemas kini terus oleh IslandNotifikasi bila notifikasi baharu masuk
+const belumDibaca = computed(() => notifikasiLangsung.belumDibaca ?? usePage().props.unreadCount ?? 0)
 
 const tarikhHariIni = hariIni.toLocaleDateString('ms-MY', { weekday: 'long', day: 'numeric', month: 'short' })
 
@@ -145,7 +178,7 @@ const kadTugas = computed(() => {
                     <span class="block truncate text-[15px] font-semibold text-white">{{ namaPendek }}</span>
                 </span>
             </a>
-            <a href="/pka/email-preview" aria-label="Peti masuk e-mel"
+            <a href="/user/email" aria-label="Peti masuk e-mel"
                 class="relative grid size-11 shrink-0 place-items-center rounded-full  text-[22px] text-white">
                 <font-awesome-icon icon="bell" />
                 <span v-if="belumDibaca"
@@ -213,11 +246,9 @@ const kadTugas = computed(() => {
             <!-- BENTO: kiri = status laporan tertunggak, kanan = Jadual & Laporan -->
             <div class="grid grid-cols-2 gap-3">
                 <!-- Tertunggak (merah) atau semua beres (hijau); gaya sama dengan kad Tugas Hari Ini -->
-                <a href="/user/laporan/mobile" :role="tertunggak.length ? 'alert' : undefined"
+                <a :href="kadStatus.pautan" :role="kadStatus.amaran ? 'alert' : undefined"
                     class="relative row-span-2 flex min-h-[204px] flex-col overflow-hidden rounded-3xl p-4 text-white active:scale-[0.98] transition"
-                    :class="tertunggak.length
-                        ? 'bg-gradient-to-br from-[#f43f5e] via-[#fb6f7f] to-[#ffb3ae] shadow-lg shadow-rose-300'
-                        : 'bg-gradient-to-br from-[#10b981] via-[#34c995] to-[#a7ecd0] shadow-lg shadow-emerald-200'">
+                    :class="kadStatus.latar">
                     <!-- Jam pudar sebagai latar -->
                     <img :src="LATAR_JAM" alt="" aria-hidden="true"
                         class="pointer-events-none absolute -left-8 -top-6 w-[140px] object-contain opacity-25">
@@ -227,21 +258,20 @@ const kadTugas = computed(() => {
 
                     <span
                         class="relative inline-flex w-fit items-center gap-1.5 rounded-full bg-white/25 px-2.5 py-1 text-[11px] font-semibold ring-1 ring-white/40 backdrop-blur-md">
-                        <font-awesome-icon :icon="tertunggak.length ? 'triangle-exclamation' : 'circle-check'"
-                            class="text-[15px]" />
-                        {{ tertunggak.length ? 'Tertunggak' : 'Selesai' }}
+                        <font-awesome-icon :icon="kadStatus.ikon" class="text-[15px]" />
+                        {{ kadStatus.lencana }}
                     </span>
 
                     <span
                         class="relative mt-3 block text-[44px] font-bold leading-none tracking-[-0.04em] tabular-nums">{{
-                            tertunggak.length }}</span>
+                            kadStatus.bil }}</span>
                     <span class="relative mt-1 block max-w-[110px] text-[13px] leading-snug text-white">
-                        {{ tertunggak.length ? 'laporan belum dihantar' : 'Semua laporan telah dihantar' }}
+                        {{ kadStatus.teks }}
                     </span>
 
-                    <span v-if="tertunggak.length"
+                    <span v-if="kadStatus.cta"
                         class="relative mt-auto flex items-center gap-1 text-[13px] font-semibold">
-                        Hantar <font-awesome-icon icon="arrow-right" class="text-[11px]" />
+                        {{ kadStatus.cta }} <font-awesome-icon icon="arrow-right" class="text-[11px]" />
                     </span>
                 </a>
 
@@ -286,7 +316,8 @@ const kadTugas = computed(() => {
                 </div>
 
                 <!-- Jalur tarikh: scroll melintang, ketik untuk butiran. Hari ini biru, hari lain putih, titik = ada tugas -->
-                <div class="-mx-5 snap-x snap-mandatory overflow-x-auto overscroll-x-contain px-5 pb-3 pt-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                <div
+                    class="-mx-5 snap-x snap-mandatory overflow-x-auto overscroll-x-contain px-5 pb-3 pt-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                     <ol class="flex w-max gap-2">
                         <li v-for="h in senaraiHari" :key="h.kunci" class="snap-start">
                             <button type="button" @click="pilihHari(h)"
@@ -296,7 +327,8 @@ const kadTugas = computed(() => {
                                     ? 'bg-gradient-to-b from-[#3a86ff] to-[#1a5fd6] text-white shadow-[0_8px_18px_rgba(26,95,214,0.35)]'
                                     : 'bg-white text-[#8a97ad] shadow-[0_4px_12px_rgba(27,58,107,0.06)]'">
                                 <span class="text-[10px] font-semibold uppercase tracking-[0.04em]">{{ h.huruf }}</span>
-                                <span class="my-1.5 h-px w-5" :class="h.hariIni ? 'bg-white/50' : 'bg-[#e3ebf7]'"></span>
+                                <span class="my-1.5 h-px w-5"
+                                    :class="h.hariIni ? 'bg-white/50' : 'bg-[#e3ebf7]'"></span>
                                 <span class="text-[16px] font-semibold tabular-nums"
                                     :class="h.hariIni ? '' : 'text-[#5a6a85]'">{{ h.nombor }}</span>
                                 <span class="mt-1 size-1.5 rounded-full"
@@ -371,7 +403,8 @@ const kadTugas = computed(() => {
                 <div class="rounded-2xl bg-[#f4f8fe] px-4">
                     <div class="flex items-center justify-between gap-4 border-b border-[#e3ebf7] py-3">
                         <span class="text-[13px] text-[#5a6a85]">Bahagian</span>
-                        <span class="text-right text-[14px] font-semibold">{{ hariDipilih.jadual.bahagian?.nama_bahagian ?? hariDipilih.jadual.bahagian?.kod_bahagian ?? '-' }}</span>
+                        <span class="text-right text-[14px] font-semibold">{{ hariDipilih.jadual.bahagian?.nama_bahagian
+                            ?? hariDipilih.jadual.bahagian?.kod_bahagian ?? '-' }}</span>
                     </div>
                     <div class="flex items-center justify-between gap-4 border-b border-[#e3ebf7] py-3">
                         <span class="text-[13px] text-[#5a6a85]">Aras</span>
@@ -379,21 +412,28 @@ const kadTugas = computed(() => {
                     </div>
                     <div class="flex items-center justify-between gap-4 py-3">
                         <span class="text-[13px] text-[#5a6a85]">Peranan</span>
-                        <span class="text-[14px] font-semibold">{{ hariDipilih.jadual.pegawai_ganti_id === user?.id ? 'Pegawai ganti' : 'Pegawai bertugas' }}</span>
+                        <span class="text-[14px] font-semibold">{{ hariDipilih.jadual.pegawai_ganti_id === user?.id ?
+                            'Pegawai ganti' : 'Pegawai bertugas' }}</span>
                     </div>
                 </div>
 
                 <!-- Status laporan / tindakan -->
-                <div v-if="hariDipilih.jadual.laporan" class="mt-3 flex items-center gap-3 rounded-2xl bg-[#f4f8fe] px-4 py-3">
-                    <span class="grid size-9 shrink-0 place-items-center rounded-full text-white" :class="statusLaporan(hariDipilih.jadual).jalur">
-                        <font-awesome-icon :icon="statusLaporan(hariDipilih.jadual).langkah === 3 ? 'check' : 'clock'" class="text-[13px]" />
+                <div v-if="hariDipilih.jadual.laporan"
+                    class="mt-3 flex items-center gap-3 rounded-2xl bg-[#f4f8fe] px-4 py-3">
+                    <span class="grid size-9 shrink-0 place-items-center rounded-full text-white"
+                        :class="statusLaporan(hariDipilih.jadual).jalur">
+                        <font-awesome-icon :icon="statusLaporan(hariDipilih.jadual).langkah === 3 ? 'check' : 'clock'"
+                            class="text-[13px]" />
                     </span>
                     <span class="min-w-0">
-                        <span class="block text-[14px] font-semibold">Laporan dihantar · {{ peratus(hariDipilih.jadual) }}%</span>
-                        <span class="block text-[12px] text-[#5a6a85]">{{ statusLaporan(hariDipilih.jadual).baki }}</span>
+                        <span class="block text-[14px] font-semibold">Laporan dihantar · {{ peratus(hariDipilih.jadual)
+                        }}%</span>
+                        <span class="block text-[12px] text-[#5a6a85]">{{ statusLaporan(hariDipilih.jadual).baki
+                        }}</span>
                     </span>
                 </div>
-                <a v-else-if="hariDipilih.tarikh <= hariIni" :href="`/user/laporan/mobile?jadual_id=${hariDipilih.jadual.id}`"
+                <a v-else-if="hariDipilih.tarikh <= hariIni"
+                    :href="`/user/laporan/mobile?jadual_id=${hariDipilih.jadual.id}`"
                     class="mt-3 flex h-12 items-center justify-center rounded-2xl bg-gradient-to-r from-[#3a86ff] to-[#1a5fd6] text-[15px] font-semibold text-white active:scale-[0.98] transition">
                     Isi Laporan Bertugas
                 </a>

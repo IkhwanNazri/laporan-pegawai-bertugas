@@ -3,11 +3,14 @@ import { Link, router } from '@inertiajs/vue3'
 import AppLayout from '../../../Layouts/AppLayout.vue'
 import Pagination from '../../Components/Pagination.vue'
 import { roles } from '../roles.js'
+import { useSahkan } from '../../../composables/useSahkan.js'
 
 defineProps({ users: Object })
 
-const padam = (id) => {
-    if (confirm('Pasti mahu padam pengguna ini?')) router.delete(`/admin/pengguna/${id}`, { preserveScroll: true })
+const { sahkan } = useSahkan()
+const padam = async (id) => {
+    const ok = await sahkan({ tajuk: 'Padam pengguna ini?', mesej: 'Akaun pengguna akan dipadam. Tindakan ini tidak boleh dibatalkan.', butang: 'Padam', bahaya: true })
+    if (ok) router.delete(`/admin/pengguna/${id}`, { preserveScroll: true })
 }
 </script>
 

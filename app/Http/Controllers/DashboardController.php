@@ -12,6 +12,11 @@ class DashboardController extends Controller
     {
         $role = auth()->user()->role;
 
+        // Admin hanya bertugas melantik PKA
+        if ($role === 'admin') {
+            return redirect()->route('admin.lantikan.index', 'pka');
+        }
+
         $data = match ($role) {
             'pegawai_keselamatan_aras' => [
                 'card' => $this->card(),

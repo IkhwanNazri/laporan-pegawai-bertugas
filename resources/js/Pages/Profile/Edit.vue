@@ -49,7 +49,7 @@ const kad = 'p-6 bg-white shadow-sm rounded-2xl border border-gray-100'
                 class="pointer-events-none absolute -right-2 top-6 select-none text-[120px] font-extrabold leading-none tracking-[-0.05em] text-[#0e1e3b]/[0.04]">Profil</span>
             <h1 class="relative px-1 text-[48px] font-semibold leading-none tracking-[-0.04em]">Profil</h1>
             <p class="relative mt-2 px-1 text-[13px] text-[#5a6a85]">
-                Kementerian Perpaduan Negara
+                V1.0 -Sistem Pegawai Bertugas
             </p>
         </header>
 
@@ -62,7 +62,7 @@ const kad = 'p-6 bg-white shadow-sm rounded-2xl border border-gray-100'
             </span>
             <span class="min-w-0">
                 <span class="block truncate text-[12px] font-semibold leading-tight tracking-[-0.02em]">{{ user.name
-                }}</span>
+                    }}</span>
                 <span class="mt-0.5 block text-[12px] tabular-nums text-[#5a6a85]">No. KP {{ user.no_ic }}</span>
                 <span
                     class="mt-2 inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#3a86ff] to-[#1a5fd6] px-3 py-1 text-[11px] font-bold uppercase tracking-[0.06em] text-white">
@@ -150,7 +150,7 @@ const kad = 'p-6 bg-white shadow-sm rounded-2xl border border-gray-100'
         </form>
 
         <!-- Padam akaun -->
-        <section class="mt-3 rounded-[28px] bg-white px-5 py-4 shadow-[0_6px_20px_rgba(27,58,107,0.06)]">
+        <!-- <section class="mt-3 rounded-[28px] bg-white px-5 py-4 shadow-[0_6px_20px_rgba(27,58,107,0.06)]">
             <h2 class="text-[12px] font-semibold uppercase tracking-[0.08em] text-[#8a97ad]">Padam akaun</h2>
             <p class="mt-2 text-[13px] text-[#5a6a85]">Semua data akaun akan dipadam secara kekal.</p>
 
@@ -169,7 +169,7 @@ const kad = 'p-6 bg-white shadow-sm rounded-2xl border border-gray-100'
                         padam</button>
                 </div>
             </form>
-        </section>
+        </section> -->
 
         <HiasanBawah />
         <MobileBottomNav aktif="profil" />
@@ -218,7 +218,7 @@ const kad = 'p-6 bg-white shadow-sm rounded-2xl border border-gray-100'
                     <label class="block text-sm font-medium text-gray-700">Kata Laluan Baharu</label>
                     <input v-model="kataLaluan.password" type="password" autocomplete="new-password" :class="input">
                     <p v-if="kataLaluan.errors.password" class="text-xs text-red-600 mt-1">{{ kataLaluan.errors.password
-                    }}
+                        }}
                     </p>
                 </div>
                 <div>

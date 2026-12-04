@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\LaporanBertugas;
+use App\Notifications\UserInboxNotification;
 use App\Models\Jadual;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -101,6 +102,16 @@ class LaporanPkaController extends Controller
                  ? 'Laporan telah disahkan.'
                  : 'Laporan telah ditolak.';
 
+        $disahkan = $request->status_pengesahan === 'disahkan';
+        UserInboxNotification::kepadaPemilikLaporan(
+            $laporan,
+            $disahkan ? 'Laporan Anda Disahkan' : 'Laporan Anda Ditolak',
+            $disahkan
+                ? "Laporan {$laporan->kod_laporan} telah disahkan oleh PKA."
+                : "Laporan {$laporan->kod_laporan} telah ditolak oleh PKA. Sila semak dan kemas kini laporan anda.",
+            $disahkan ? 'disahkan' : 'ditolak',
+        );
+
         return redirect()->route('pka.pengesahan.index')->with('success', $mesej);
     }
 
@@ -111,6 +122,13 @@ class LaporanPkaController extends Controller
         $laporan->update([
             'status_pengesahan' => 'dihantar_ppkj'
         ]);
+
+        UserInboxNotification::kepadaPemilikLaporan(
+            $laporan,
+            'Laporan Dihantar ke PPKJ',
+            "Laporan {$laporan->kod_laporan} telah disemak oleh PKA dan dihantar kepada PPKJ untuk pengesahan.",
+            'kemaskini',
+        );
 
         return redirect()->back()->with('success', 'Laporan telah disemak dan dihantar kepada PPKJ.');
     }
@@ -132,6 +150,16 @@ class LaporanPkaController extends Controller
         'status_tindakan_pka' => $request->status_tindakan_pka,
         'status_pengesahan'   => $statusPengesahan,
     ]);
+
+    $selesai = $statusPengesahan === 'selesai';
+    UserInboxNotification::kepadaPemilikLaporan(
+        $laporan,
+        $selesai ? 'Laporan Selesai' : 'Tindakan Diperlukan',
+        $selesai
+            ? "Laporan {$laporan->kod_laporan} telah selesai sepenuhnya. Terima kasih."
+            : "PKA memerlukan tindakan anda bagi laporan {$laporan->kod_laporan}. Sila kemas kini dan hantar semula.",
+        $selesai ? 'selesai' : 'tindakan',
+    );
 
     $mesej = ($statusPengesahan === 'selesai')
              ? 'Laporan disahkan dan telah selesai sepenuhnya.'

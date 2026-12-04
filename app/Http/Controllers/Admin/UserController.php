@@ -32,7 +32,7 @@ class UserController extends Controller
             'name' => 'required|string|max:255',
             'no_ic' => 'required|string|unique:users,no_ic',
             'password' => 'required|string|min:3',
-            'role' => 'required|in:superadmin,pegawai_keselamatan_aras,pegawai_bertugas,penolong_pegawai_keselamatan_jabatan',
+            'role' => 'required|in:superadmin,admin,pegawai_keselamatan_aras,pegawai_bertugas,penolong_pegawai_keselamatan_jabatan',
             'bahagian_id' => 'required|exists:bahagians,id',
         ]);
 

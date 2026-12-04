@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\PengecualianBertugas;
 use App\Models\Personel;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -33,8 +34,24 @@ class LantikanController extends Controller
 
     private const PEGAWAI_BERTUGAS = 'pegawai_bertugas';
 
+    /** Lantikan yang dibenarkan bagi setiap peranan pentadbir */
+    public const DIBENARKAN = [
+        'superadmin' => ['ppkj', 'pka'],
+        'admin' => ['pka'],
+    ];
+
+    private function pastikanDibenarkan(string $jenis): void
+    {
+        abort_unless(
+            in_array($jenis, self::DIBENARKAN[auth()->user()->role] ?? [], true),
+            403,
+            'Anda hanya dibenarkan melantik ' . implode(' / ', array_map('strtoupper', self::DIBENARKAN[auth()->user()->role] ?? [])) . '.'
+        );
+    }
+
     public function index(string $jenis)
     {
+        $this->pastikanDibenarkan($jenis);
         $config = self::JENIS[$jenis];
         $pegawais = $this->pegawaiAktif();
 
@@ -51,6 +68,7 @@ class LantikanController extends Controller
      */
     public function store(Request $request, string $jenis)
     {
+        $this->pastikanDibenarkan($jenis);
         $config = self::JENIS[$jenis];
         $data = $request->validate(['nokp' => 'required|string|max:20']);
 
@@ -71,11 +89,36 @@ class LantikanController extends Controller
      */
     public function destroy(string $jenis, User $user)
     {
+        $this->pastikanDibenarkan($jenis);
         abort_unless($user->role === self::JENIS[$jenis]['role'], 404);
 
         $user->update(['role' => self::PEGAWAI_BERTUGAS]);
 
         return back()->with('success', "{$user->name} tidak lagi ".self::JENIS[$jenis]['singkatan'].'.');
+    }
+
+    /**
+     * Kecualikan pegawai daripada jadual & laporan (tidak muncul dalam borang).
+     */
+    public function kecualikan(Request $request)
+    {
+        $data = $request->validate(['nokp' => 'required|string|max:20']);
+        $pegawai = Personel::where('nokp', $data['nokp'])->firstOrFail();
+
+        PengecualianBertugas::updateOrCreate(
+            ['nokp' => $pegawai->nokp],
+            ['nama' => $pegawai->name, 'dikecualikan_oleh' => auth()->id()],
+        );
+
+        return back()->with('success', "{$pegawai->name} dikecualikan daripada jadual dan laporan Pegawai Bertugas.");
+    }
+
+    public function batalKecuali(string $nokp)
+    {
+        $rekod = PengecualianBertugas::where('nokp', $nokp)->firstOrFail();
+        $rekod->delete();
+
+        return back()->with('success', "{$rekod->nama} boleh dijadualkan semula.");
     }
 
     private function lantik(Personel $pegawai, ?User $user, string $role): void
@@ -129,7 +172,11 @@ class LantikanController extends Controller
                 'singkatan' => $ahli->first()->singkatan ?: '-',
                 'nama' => $ahli->first()->nama_bahagian ?: 'Tiada Bahagian',
                 'susunan' => $ahli->first()->susunan_bahagian,
-                'pegawai' => $ahli->map->only('nokp', 'name', 'jawatan', 'gred', 'user_id', 'role')->values(),
+                'pegawai' => $ahli->map(fn ($p) => [
+                    ...$p->only('nokp', 'name', 'jawatan', 'gred', 'user_id', 'role'),
+                    'kecuali_gred' => $p->dikecualikanIkutGred(),
+                    'dikecualikan' => PengecualianBertugas::adakah((string) $p->nokp),
+                ])->values(),
             ])
             ->sortBy([['susunan', 'asc'], ['nama', 'asc']])
             ->values();

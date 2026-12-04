@@ -1,16 +1,28 @@
 <script setup>
-import { Link } from '@inertiajs/vue3'
+import { computed } from 'vue'
+import { Link, usePage } from '@inertiajs/vue3'
 import AppLayout from '../../../Layouts/AppLayout.vue'
 import Pagination from '../../Components/Pagination.vue'
+import JadualMobile from './JadualMobile.vue'
+import { useIsMobile } from '../../../composables/useIsMobile.js'
 
-defineProps({ jaduals: Object })
+defineProps({
+    jaduals: Object,
+    senarai: { type: Array, default: () => [] }, // semua jadual, untuk versi mobile
+})
+
+// Pegawai Bertugas di telefon dapat jadual versi mobile
+const isMobile = useIsMobile()
+const paparanMobile = computed(() => usePage().props.auth?.user?.role === 'pegawai_bertugas' && isMobile.value)
 
 const formatTarikh = (d) => (d ? new Date(d).toLocaleDateString('ms-MY', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '-')
 const isMingguan = (jadual) => (jadual.jenis ?? 'harian').toLowerCase() === 'mingguan'
 </script>
 
 <template>
-    <AppLayout title="Jadual Sistem Pegawai Bertugas">
+    <JadualMobile v-if="paparanMobile" :senarai="senarai" />
+
+    <AppLayout v-else title="Jadual Sistem Pegawai Bertugas">
         <div class="bg-white shadow-sm rounded-2xl border border-gray-100 p-6">
             <div class="flex items-center gap-2 mb-4">
                 <div class="w-2 h-6 bg-purple-600 rounded-full"></div>

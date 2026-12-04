@@ -13,7 +13,8 @@ class LaporanBertugas extends Model
     protected $table = 'laporan_bertugas';
 
     protected $fillable = [
-        'kod_laporan', 'jadual_id', 'ulasan', 'masa_tandatangan','senarai_semak','status_pengesahan','ulasan_ppkj','status_tindakan_pka'
+        'kod_laporan', 'jadual_id', 'ulasan', 'masa_tandatangan','senarai_semak','status_pengesahan','ulasan_ppkj','status_tindakan_pka',
+        'nama_pegawai_terakhir', 'catatan_tambahan',
     ];
 
     protected $casts = [

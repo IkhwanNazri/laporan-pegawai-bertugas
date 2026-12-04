@@ -2,14 +2,17 @@
 import { router, useForm } from '@inertiajs/vue3'
 import AppLayout from '../../../Layouts/AppLayout.vue'
 import Pagination from '../../Components/Pagination.vue'
+import { useSahkan } from '../../../composables/useSahkan.js'
 
 defineProps({ bahagians: Object })
 
 const form = useForm({ kod_bahagian: '', nama_bahagian: '' })
 const simpan = () => form.post('/admin/bahagian', { preserveScroll: true, onSuccess: () => form.reset() })
 
-const padam = (id) => {
-    if (confirm('Pasti mahu padam bahagian ini?')) router.delete(`/admin/bahagian/${id}`, { preserveScroll: true })
+const { sahkan } = useSahkan()
+const padam = async (id) => {
+    const ok = await sahkan({ tajuk: 'Padam bahagian ini?', mesej: 'Jadual yang berkaitan dengan bahagian ini juga akan terjejas.', butang: 'Padam', bahaya: true })
+    if (ok) router.delete(`/admin/bahagian/${id}`, { preserveScroll: true })
 }
 
 const input = 'mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-purple-500 focus:ring-purple-500'

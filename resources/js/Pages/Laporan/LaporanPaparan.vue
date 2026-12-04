@@ -21,13 +21,17 @@ const warna = { '/': 'bg-green-500 text-white border-green-500', X: 'bg-red-500 
 <template>
     <div class="bg-white rounded-2xl border border-gray-100 overflow-hidden text-sm">
         <div class="bg-gray-50 p-6 border-b border-gray-200">
-            <h2 class="text-lg font-bold text-gray-800 text-center uppercase mb-4">Laporan Pegawai Bertugas<br>Kementerian Perpaduan Negara</h2>
+            <h2 class="text-lg font-bold text-gray-800 text-center uppercase mb-4">Laporan Pegawai
+                Bertugas<br>Kementerian Perpaduan Negara</h2>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-2 text-gray-700">
-                <p><span class="font-semibold inline-block w-40">Bahagian/ Unit:</span>{{ jadual.bahagian?.nama_bahagian ?? '-' }}</p>
+                <p><span class="font-semibold inline-block w-40">Bahagian/ Unit:</span>{{ jadual.bahagian?.nama_bahagian
+                    ?? '-' }}</p>
                 <p><span class="font-semibold inline-block w-40">Aras:</span>{{ jadual.aras ?? '-' }}</p>
-                <p><span class="font-semibold inline-block w-40">Nama Pegawai:</span><span class="uppercase">{{ jadual.pegawai?.name ?? '-' }}</span></p>
+                <p><span class="font-semibold inline-block w-40">Nama Pegawai:</span><span class="uppercase">{{
+                    jadual.pegawai?.name ?? '-' }}</span></p>
                 <p><span class="font-semibold inline-block w-40">Tarikh:</span>{{ tarikhLaporan(jadual.tarikh) }}</p>
-                <p><span class="font-semibold inline-block w-40">Kod Laporan:</span>{{ laporan().kod_laporan ?? '-' }}</p>
+                <p><span class="font-semibold inline-block w-40">Kod Laporan:</span>{{ laporan().kod_laporan ?? '-' }}
+                </p>
             </div>
         </div>
 
@@ -51,13 +55,16 @@ const warna = { '/': 'bg-green-500 text-white border-green-500', X: 'bg-red-500 
                             <td class="p-3 align-top">
                                 <p class="font-medium text-gray-800">{{ perkara }}</p>
                                 <div v-if="sub" class="mt-2 space-y-2">
-                                    <div v-for="s in sub" :key="s" class="text-gray-600 pl-2 h-8 flex items-center">{{ s }}</div>
+                                    <div v-for="s in sub" :key="s" class="text-gray-600 pl-2 h-8 flex items-center">{{ s
+                                        }}</div>
                                 </div>
                             </td>
                             <td class="p-3 align-top">
                                 <div :class="sub ? 'mt-8 space-y-2' : ''">
-                                    <div v-for="i in (sub ? sub.map((_, n) => n) : [null])" :key="String(i)" class="h-8 flex items-center justify-center">
-                                        <span :class="['w-10 h-8 rounded-lg border flex items-center justify-center font-semibold', warna[status(bil, i)] ?? 'border-gray-200 text-gray-300']">
+                                    <div v-for="i in (sub ? sub.map((_, n) => n) : [null])" :key="String(i)"
+                                        class="h-8 flex items-center justify-center">
+                                        <span
+                                            :class="['w-10 h-8 rounded-lg border flex items-center justify-center font-semibold', warna[status(bil, i)] ?? 'border-gray-200 text-gray-300']">
                                             {{ status(bil, i) || '·' }}
                                         </span>
                                     </div>
@@ -65,7 +72,8 @@ const warna = { '/': 'bg-green-500 text-white border-green-500', X: 'bg-red-500 
                             </td>
                             <td class="p-3 align-top text-gray-700">
                                 <div :class="sub ? 'mt-8 space-y-2' : ''">
-                                    <div v-for="i in (sub ? sub.map((_, n) => n) : [null])" :key="String(i)" class="h-8 flex items-center">{{ catatan(bil, i) || '-' }}</div>
+                                    <div v-for="i in (sub ? sub.map((_, n) => n) : [null])" :key="String(i)"
+                                        class="h-8 flex items-center">{{ catatan(bil, i) || '-' }}</div>
                                 </div>
                             </td>
                         </tr>
@@ -84,8 +92,14 @@ const warna = { '/': 'bg-green-500 text-white border-green-500', X: 'bg-red-500 
             <h3 class="font-bold text-gray-800 uppercase">Bahagian B</h3>
             <p class="text-xs text-gray-500 mt-1 mb-3">Dilengkapkan oleh pegawai terakhir meninggalkan pejabat</p>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div><p class="text-xs text-gray-500">Catatan Tambahan</p><p class="text-gray-800 whitespace-pre-line">{{ laporan().catatan_tambahan || '-' }}</p></div>
-                <div><p class="text-xs text-gray-500">Nama Pegawai Terakhir</p><p class="text-gray-800">{{ laporan().nama_pegawai_terakhir || '-' }}</p></div>
+                <div>
+                    <p class="text-xs text-gray-500">Catatan Tambahan</p>
+                    <p class="text-gray-800 whitespace-pre-line">{{ laporan().catatan_tambahan || '-' }}</p>
+                </div>
+                <div>
+                    <p class="text-xs text-gray-500">Nama Pegawai Terakhir</p>
+                    <p class="text-gray-800">{{ laporan().nama_pegawai_terakhir || '-' }}</p>
+                </div>
             </div>
         </div>
 

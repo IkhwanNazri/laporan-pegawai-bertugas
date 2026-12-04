@@ -5,6 +5,10 @@
         'kemaskini' => ['bg' => '#F59E0B', 'badge' => '#FEF3C7', 'text' => '#92400E', 'label' => 'KEMAS KINI ULASAN'],
         'selesai'   => ['bg' => '#10B981', 'badge' => '#D1FAE5', 'text' => '#065F46', 'label' => 'LAPORAN SELESAI'],
         'peringatan'=> ['bg' => '#EF4444', 'badge' => '#FEE2E2', 'text' => '#991B1B', 'label' => 'PERINGATAN TUGAS'],
+        'jadual'    => ['bg' => '#7C3AED', 'badge' => '#EDE9FE', 'text' => '#5B21B6', 'label' => 'JADUAL BERTUGAS'],
+        'disahkan'  => ['bg' => '#10B981', 'badge' => '#D1FAE5', 'text' => '#065F46', 'label' => 'LAPORAN DISAHKAN'],
+        'ditolak'   => ['bg' => '#EF4444', 'badge' => '#FEE2E2', 'text' => '#991B1B', 'label' => 'LAPORAN DITOLAK'],
+        'tindakan'  => ['bg' => '#F59E0B', 'badge' => '#FEF3C7', 'text' => '#92400E', 'label' => 'TINDAKAN DIPERLUKAN'],
     ];
 
     $warna = $temaWarna[$kategori ?? 'baharu'] ?? $temaWarna['baharu'];
@@ -30,7 +34,7 @@ Berikut adalah maklumat notifikasi daripada Sistem Laporan:
     </tr>
     <tr>
         <td style="padding: 4px 0; color: #6B7280;"><strong>Masa/Tarikh:</strong></td>
-        <td style="padding: 4px 0; color: #111827;">{{ now()->format('d/m/Y h:i A') }}</td>
+        <td style="padding: 4px 0; color: #111827;">{{ $masa ?? now()->format('d/m/Y h:i A') }}</td>
     </tr>
 </table>
 @endcomponent

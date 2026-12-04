@@ -1,23 +1,26 @@
 <script setup>
 /**
  * Peti masuk e-mel versi mobile (dibuka dari ikon loceng di dashboard mobile).
- * Data sama dengan versi desktop (PKA/Email.vue): route /pka/email-preview.
- * Kandungan e-mel dibaca dalam BottomSheet melalui iframe /pka/email-raw/{id}.
+ * Data sama dengan versi desktop (PKA/Email.vue): route /user/email.
+ * Kandungan e-mel dibaca dalam BottomSheet melalui iframe urlPapar (cth. /user/email/{id}/papar).
  */
 import { computed, ref } from 'vue'
 import { router } from '@inertiajs/vue3'
 import BottomSheet from '../Components/BottomSheet.vue'
 import HiasanBawah from '../Components/HiasanBawah.vue'
 import MobileBottomNav from '../Components/MobileBottomNav.vue'
+import { kategoriEmel, urlKandungan } from './emailKategori.js'
+import { useSahkan } from '../../composables/useSahkan.js'
 
 const props = defineProps({
     emails: { type: Array, default: () => [] },
     unread: { type: Number, default: 0 },
+    urlPapar: { type: Object, default: () => ({ asas: '/pka/email-raw', akhiran: '' }) },
 })
 
 const belumDibaca = ref(props.unread)
 const dibuka = ref(null)
-const urlIframe = computed(() => dibuka.value ? `/pka/email-raw/${dibuka.value.id}?t=${Date.now()}` : '')
+const urlIframe = computed(() => dibuka.value ? urlKandungan(props.urlPapar, dibuka.value.id) : '')
 
 const buka = (email) => {
     // Server tandakan sebagai dibaca bila iframe dimuatkan
@@ -32,6 +35,29 @@ const muatSemula = () => router.reload({
     onStart: () => { memuat.value = true },
     onFinish: () => { memuat.value = false; belumDibaca.value = props.unread },
 })
+const tandaSemua = () => router.post('/email/tanda-dibaca', {}, {
+    preserveScroll: true,
+    onFinish: () => { belumDibaca.value = props.unread },
+})
+
+// ---- Padam ----
+const { sahkan } = useSahkan()
+const padam = async (email) => {
+    if (!(await sahkan({ tajuk: 'Padam e-mel ini?', mesej: `"${email.tajuk}" akan dipadam dari peti masuk.`, butang: 'Padam', bahaya: true }))) return
+    router.delete(`/email/${email.id}`, {
+        preserveScroll: true,
+        onSuccess: () => { dibuka.value = null },
+        onFinish: () => { belumDibaca.value = props.unread },
+    })
+}
+const sudahDibaca = computed(() => props.emails.filter(e => !e.unread))
+const padamDibaca = async () => {
+    if (!(await sahkan({ tajuk: `Padam ${sudahDibaca.value.length} e-mel yang dibaca?`, mesej: 'E-mel yang belum dibaca tidak terjejas.', butang: 'Padam', bahaya: true }))) return
+    router.post('/email/padam', { ids: sudahDibaca.value.map(e => e.id) }, {
+        preserveScroll: true,
+        onFinish: () => { belumDibaca.value = props.unread },
+    })
+}
 </script>
 
 <template>
@@ -54,7 +80,14 @@ const muatSemula = () => router.reload({
             <p class="relative mt-2 text-[13px] text-[#5a6a85]">
                 <template v-if="belumDibaca">{{ belumDibaca }} e-mel belum dibaca</template>
                 <template v-else>Semua e-mel telah dibaca</template>
+                <button v-if="belumDibaca" type="button" @click="tandaSemua"
+                    class="ml-1 font-semibold text-[#1a6bf0]">· Tandakan semua dibaca</button>
             </p>
+            <button v-if="sudahDibaca.length" type="button" @click="padamDibaca"
+                class="relative mt-2 inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#ff3b30] active:opacity-70">
+                <font-awesome-icon icon="trash-can" class="text-[12px]" />
+                Padam yang dibaca ({{ sudahDibaca.length }})
+            </button>
         </div>
 
         <ul v-if="emails.length" class="mt-5 space-y-2">
@@ -68,6 +101,8 @@ const muatSemula = () => router.reload({
                             <span class="shrink-0 text-[11px]" :class="e.unread ? 'font-semibold text-[#1a6bf0]' : 'text-[#8a97ad]'">{{ e.masa }}</span>
                         </span>
                         <span class="mt-0.5 line-clamp-2 block text-[12px] leading-snug text-[#8a97ad]">{{ e.mesej }}</span>
+                        <span v-if="e.kategori" class="mt-1.5 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                            :class="kategoriEmel(e.kategori).kelas">{{ kategoriEmel(e.kategori).label }}</span>
                     </span>
                 </button>
             </li>
@@ -80,6 +115,16 @@ const muatSemula = () => router.reload({
 
         <!-- Baca e-mel -->
         <BottomSheet :buka="!!dibuka" :tajuk="dibuka?.tajuk ?? ''" penuh @tutup="dibuka = null">
+            <div class="mb-3 flex gap-2">
+                <button type="button" @click="padam(dibuka)" aria-label="Padam e-mel"
+                    class="flex shrink-0 items-center justify-center gap-1.5 rounded-full border border-[#ffd3d0] px-4 py-2.5 text-[13px] font-semibold text-[#ff3b30] active:scale-[0.99]">
+                    <font-awesome-icon icon="trash-can" /> Padam
+                </button>
+                <a v-if="dibuka?.url && dibuka.url !== '#'" :href="dibuka.url"
+                    class="block flex-1 rounded-full bg-gradient-to-r from-blue-600 to-violet-800 py-2.5 text-center text-[13px] font-semibold text-white active:scale-[0.99]">
+                    Buka dalam sistem
+                </a>
+            </div>
             <iframe v-if="dibuka" :src="urlIframe" title="Kandungan e-mel"
                 class="-mx-5 w-[calc(100%+2.5rem)] flex-1 border-0 bg-white"></iframe>
         </BottomSheet>

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\ppkj;
 
 use App\Http\Controllers\Controller;
 use App\Models\LaporanBertugas;
+use App\Notifications\UserInboxNotification;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -41,6 +42,13 @@ class PengesahanController extends Controller
             'ulasan_ppkj' => $request->ulasan_ppkj,
             'status_pengesahan' => 'disahkan',
         ]);
+
+        UserInboxNotification::kepadaPemilikLaporan(
+            $laporan,
+            'Laporan Disahkan oleh PPKJ',
+            "Laporan {$laporan->kod_laporan} telah disahkan oleh PPKJ. Ulasan: {$request->ulasan_ppkj}",
+            'disahkan',
+        );
 
         return redirect()->route('ppkj.pengesahan.index')->with('success', 'Laporan berjaya disahkan oleh PPKJ dan dihantar semula ke PKA.');
     }

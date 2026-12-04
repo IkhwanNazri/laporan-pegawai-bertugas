@@ -42,5 +42,14 @@ class DatabaseSeeder extends Seeder
             'role' => 'pegawai_bertugas',
             'bahagian_id' => $bpm->id,
         ]);
+
+        // 5. Cipta Akaun Admin (hanya melantik PKA)
+        User::create([
+            'name' => 'Admin Lantikan',
+            'no_ic' => '333333333333',
+            'password' => '123', // wajib log masuk melalui tab Pentadbir
+            'role' => 'admin',
+            'bahagian_id' => $bpm->id,
+        ]);
     }
 }

@@ -3,13 +3,14 @@ import { Link, router, useForm } from '@inertiajs/vue3'
 import AppLayout from '../../../Layouts/AppLayout.vue'
 import Pagination from '../../Components/Pagination.vue'
 import { formatTarikh, ringkas } from '../statusLaporan.js'
+import { useSahkan } from '../../../composables/useSahkan.js'
 
 defineProps({ laporans: { type: Object, required: true } })
 
-const hantarPpkj = (id) => {
-    if (confirm('Pasti untuk hantar kepada PPKJ?')) {
-        router.patch(`/pka/laporan/${id}/hantar-ppkj`, {}, { preserveScroll: true })
-    }
+const { sahkan: sahkanModal } = useSahkan()
+const hantarPpkj = async (id) => {
+    const ok = await sahkanModal({ tajuk: 'Hantar laporan kepada PPKJ?', mesej: 'Laporan akan dihantar kepada PPKJ untuk pengesahan.', butang: 'Hantar' })
+    if (ok) router.patch(`/pka/laporan/${id}/hantar-ppkj`, {}, { preserveScroll: true })
 }
 
 const forms = {}

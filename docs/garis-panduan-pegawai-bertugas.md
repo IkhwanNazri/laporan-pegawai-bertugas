@@ -70,3 +70,11 @@ Ringkasan teks bagi dokumen rasmi yang diimbas:
 8. PPKJ memulangkan laporan kepada PKA.
 9. PKA menyemak ulasan PPKJ dan mengambil tindakan berkaitan.
 10. PKA merekodkan laporan mengikut bulan dan menyelenggara folder laporan tahunan.
+
+## Format jadual (Lampiran A & B)
+
+Kedua-dua lampiran: penjuru kanan atas "Ruj.: KPN.BKP.PA.100-1/7/1 (3)" dan "LAMPIRAN A/B" (bergaris bawah). Satu jadual = satu **Bahagian/Unit + Aras + Bulan**.
+
+**Lampiran A: harian.** Tajuk "JADUAL SISTEM PEGAWAI BERTUGAS / KEMENTERIAN PERPADUAN NEGARA". Medan "Bahagian/ Unit :" dan "Aras :". Kotak "JADUAL BERTUGAS (PENGGILIRAN SECARA HARIAN)" dan "BULAN : FEBRUARI 2023". Jadual: BIL | TARIKH (cth. "1/2/2023 (Rabu)") | MAKLUMAT PEGAWAI BERTUGAS (Nama Pegawai / Jawatan | No. Telefon). Satu baris bagi setiap hari bekerja (Isnin hingga Jumaat). Cuti umum ditulis dalam ruang nama, cth. "CUTI UMUM (HARI WILAYAH)". Kaki: "Jadual disediakan oleh: Pegawai Keselamatan Aras (PKA)".
+
+**Lampiran B: mingguan.** Tajuk "JADUAL PEGAWAI BERTUGAS / KEMENTERIAN PERPADUAN NEGARA". Medan yang sama. Kotak "JADUAL BERTUGAS (PENGGILIRAN SECARA MINGGUAN)" dan "BULAN". Jadual: MINGGU | TARIKH (Isnin hingga Jumaat, cth. "30/1/2023 – 3/2/2023") | MAKLUMAT PEGAWAI BERTUGAS (Nama Pegawai / Jawatan | No. Telefon). Minggu dikira ikut bulan hari Jumaatnya. Kaki sama.

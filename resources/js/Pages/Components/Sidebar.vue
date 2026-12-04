@@ -56,6 +56,8 @@ const urls = {
 
     userLaporan: '/user/laporan',
 
+    userEmail: '/user/email',
+
     profile: '/profile',
 
     logout: '/logout',
@@ -201,6 +203,25 @@ const urls = {
                 </template>
 
 
+                <!-- ADMIN: lantik PKA sahaja -->
+
+                <template v-if="role === 'admin'">
+
+                    <p v-show="open" class="px-2 pt-4 text-xs font-semibold text-gray-400 uppercase">
+                        Pentadbiran
+                    </p>
+
+                    <SidebarLink :href="urls.lantikanPka" :active="isPath(urls.lantikanPka)" label="Lantikan PKA"
+                        short-label="PKA" :open="open">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-6">
+                            <path
+                                d="M5.25 6.375a4.125 4.125 0 1 1 8.25 0 4.125 4.125 0 0 1-8.25 0ZM2.25 19.125a7.125 7.125 0 0 1 14.25 0v.003l-.001.119a.75.75 0 0 1-.363.63 13.067 13.067 0 0 1-6.761 1.873c-2.472 0-4.786-.684-6.76-1.873a.75.75 0 0 1-.364-.63l-.001-.122ZM18.75 7.5a.75.75 0 0 0-1.5 0v2.25H15a.75.75 0 0 0 0 1.5h2.25v2.25a.75.75 0 0 0 1.5 0v-2.25H21a.75.75 0 0 0 0-1.5h-2.25V7.5Z" />
+                        </svg>
+                    </SidebarLink>
+
+                </template>
+
+
                 <!-- PKA -->
 
                 <template v-if="role === 'pegawai_keselamatan_aras'">
@@ -310,6 +331,18 @@ const urls = {
                                 d="M5.625 1.5c-1.036 0-1.875.84-1.875 1.875v17.25c0 1.035.84 1.875 1.875 1.875h12.75c1.035 0 1.875-.84 1.875-1.875V12.75A3.75 3.75 0 0 0 16.5 9h-1.875a1.875 1.875 0 0 1-1.875-1.875V5.25A3.75 3.75 0 0 0 9 1.5H5.625Z" />
                             <path
                                 d="M12.971 1.816A5.23 5.23 0 0 1 14.25 5.25v1.875c0 .207.168.375.375.375H16.5a5.23 5.23 0 0 1 3.434 1.279 9.768 9.768 0 0 0-6.963-6.963Z" />
+                        </svg>
+
+                    </SidebarLink>
+
+
+                    <SidebarLink :href="urls.userEmail" :active="isPath(urls.userEmail)" label="Email" short-label="Email"
+                        :open="open">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-6">
+                            <path
+                                d="M1.5 8.67v8.58a3 3 0 0 0 3 3h15a3 3 0 0 0 3-3V8.67l-8.928 5.493a3 3 0 0 1-3.144 0L1.5 8.67Z" />
+                            <path
+                                d="M22.5 6.908V6.75a3 3 0 0 0-3-3h-15a3 3 0 0 0-3 3v.158l9.714 5.978a1.5 1.5 0 0 0 1.572 0L22.5 6.908Z" />
                         </svg>
 
                     </SidebarLink>

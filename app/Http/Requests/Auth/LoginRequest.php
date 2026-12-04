@@ -16,7 +16,7 @@ use Illuminate\Validation\ValidationException;
 class LoginRequest extends FormRequest
 {
     /** Role yang dibenarkan log masuk melalui tab Pentadbir. */
-    public const PENTADBIR_ROLES = ['superadmin', 'pegawai_keselamatan_aras'];
+    public const PENTADBIR_ROLES = ['superadmin', 'admin', 'pegawai_keselamatan_aras'];
 
     public function authorize(): bool
     {
@@ -91,6 +91,11 @@ class LoginRequest extends FormRequest
             $this->fail('No. KP tidak dijumpai dalam rekod pegawai.');
         }
 
+        // Admin wajib guna kata laluan (tab Pentadbir)
+        if ($user->role === 'admin') {
+            $this->fail('Akaun Admin perlu log masuk melalui tab Pentadbir dengan kata laluan.');
+        }
+
         Auth::login($user, $this->boolean('remember'));
 
         RateLimiter::clear($this->throttleKey());
@@ -110,7 +115,7 @@ class LoginRequest extends FormRequest
         }
 
         if (! in_array($user->role, self::PENTADBIR_ROLES, true)) {
-            $this->fail('Log masuk Pentadbir hanya untuk PKA dan Superadmin. Sila guna tab Pengguna.');
+            $this->fail('Log masuk Pentadbir hanya untuk Superadmin, Admin dan PKA. Sila guna tab Pengguna.');
         }
 
         Auth::login($user, $this->boolean('remember'));

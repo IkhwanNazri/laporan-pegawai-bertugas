@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\ProfileController;
 // use App\Http\Controllers\JadualController;
 use App\Http\Controllers\JadualPkaController;
+use App\Http\Controllers\JadualCetakController;
 // use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\LaporanUserController;
 // use App\Http\Controllers\PkaLaporanController;
@@ -12,6 +13,7 @@ use App\Http\Controllers\Admin\BahagianController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\LantikanController;
 use App\Http\Controllers\JadualUserController;
+use App\Http\Controllers\EmailController;
 use App\Http\Controllers\Ppkj\PengesahanController as PpkjPengesahanController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -57,6 +59,11 @@ Route::middleware(['auth', 'role:pegawai_bertugas'])
         Route::get('/laporan/laporanb', [LaporanUserController::class, 'laporanb'])->name('laporan.laporanb');
         Route::get('/laporan/mobile', [LaporanUserController::class, 'mobile'])->name('laporan.mobile');
         Route::get('/jadual', [JadualUserController::class, 'index'])->name('jadual.index');
+
+        // Peti masuk e-mel
+        Route::get('/email', [EmailController::class, 'indexUser'])->name('email.index');
+        Route::get('/email/{id}/papar', [EmailController::class, 'papar'])->name('email.papar');
+
         Route::patch('/laporan/{id}/hantar-pka', [LaporanUserController::class, 'hantarKePka'])->name('laporan.hantar_pka');
 
         // DIBETULKAN: Tukar kepada 'laporan.update_ulasan' supaya menjadi 'user.laporan.update_ulasan'
@@ -82,6 +89,12 @@ Route::middleware(['auth', 'role:pegawai_keselamatan_aras'])
         Route::get('/jadual/harian', [JadualPkaController::class, 'harian'])->name('jadual.harian');
         Route::get('/jadual/mingguan', [JadualPkaController::class, 'mingguan'])->name('jadual.mingguan');
          Route::get('/jadual/pilihan', [JadualPkaController::class, 'pilihan'])->name('jadual.pilihan');
+
+        // Lihat & eksport PDF (format Lampiran A/B garis panduan)
+        Route::get('/jadual/cetak', [JadualCetakController::class, 'index'])->name('jadual.cetak');
+        Route::get('/jadual/cetak/pratonton', [JadualCetakController::class, 'pratonton'])->name('jadual.cetak.pratonton');
+        Route::get('/jadual/cetak/pdf', [JadualCetakController::class, 'pdf'])->name('jadual.cetak.pdf');
+
         Route::resource('jadual', JadualPkaController::class)->except(['index']);
 
     //     Route::resource('jadual', JadualPkaController::class)->except(['index']);
@@ -145,6 +158,20 @@ Route::middleware(['auth', 'role:superadmin'])
         Route::resource('pengguna', UserController::class);
         Route::resource('bahagian', BahagianController::class);
 
+
+});
+
+// ==========================================
+// 5. LANTIKAN: Superadmin (PPKJ & PKA), Admin (PKA sahaja: disemak dalam LantikanController)
+// ==========================================
+Route::middleware(['auth', 'role:superadmin,admin'])
+    ->prefix('admin')
+    ->name('admin.')
+    ->group(function () {
+        // Pengecualian manual daripada jadual & laporan (halaman Lantikan)
+        Route::post('/pengecualian', [LantikanController::class, 'kecualikan'])->name('pengecualian.store');
+        Route::delete('/pengecualian/{nokp}', [LantikanController::class, 'batalKecuali'])->name('pengecualian.destroy');
+
         // Lantikan PPKJ / PKA (pilih pegawai dari DB personel ikut jawatan)
         Route::prefix('lantikan/{jenis}')
             ->whereIn('jenis', array_keys(LantikanController::JENIS))
@@ -155,49 +182,15 @@ Route::middleware(['auth', 'role:superadmin'])
                 Route::post('/', 'store')->name('store');
                 Route::delete('/{user}', 'destroy')->name('destroy');
             });
-
 });
 
-Route::get('/pka/email-preview', function () {
-    // Tarik semua notifikasi sebenar dari database untuk user yang sedang login
-    $user = Auth::user();
-
-    return Inertia::render('PKA/Email', [
-        'emails' => $user->notifications->map(fn ($n) => [
-            'id' => $n->id,
-            'tajuk' => $n->data['tajuk'] ?? 'Pemberitahuan',
-            'mesej' => $n->data['mesej'] ?? 'Sila semak butiran e-mel...',
-            'unread' => $n->unread(),
-            'masa' => $n->created_at->diffForHumans(null, true, true),
-        ]),
-        'unread' => $user->unreadNotifications->count(),
-    ]);
-})->name('emails.preview')->middleware('auth');
-
-// 2. Laluan Iframe (Paparkan kandungan e-mel berdasarkan ID Notifikasi)
-Route::get('/pka/email-raw/{id?}', function ($id = null) {
-    if ($id) {
-        $notification = Auth::user()->notifications()->where('id', $id)->first();
-
-        if ($notification) {
-            $notification->markAsRead(); // Tukar status kepada 'Read'
-            $data = $notification->data;
-
-            // Jana e-mel
-            $email = (new \Illuminate\Notifications\Messages\MailMessage)
-                ->markdown('emails.pka_notification', [
-                    'tajuk'      => $data['tajuk'] ?? 'Pemberitahuan Sistem',
-                    'mesej'      => $data['mesej'] ?? 'Tiada mesej.',
-                    'kodLaporan' => $data['kodLaporan'] ?? '-',
-                    'namaUser'   => Auth::user()->name,
-                    'kategori'   => $data['kategori'] ?? 'baharu',
-                    'url'        => $data['url'] ?? '#'
-                ]);
-
-            return $email->render(); // <--- TAMBAH INI (Sangat penting supaya jadi paparan web HTML)
-        }
-    }
-
-    return "<div style='font-family:sans-serif; text-align:center; padding:50px; color:#6b7280;'>Sila pilih e-mel dari senarai di sebelah kiri untuk membaca kandungan.</div>";
-})->name('emails.raw')->middleware('auth');
+// Peti masuk e-mel (PKA & peranan lain). Pegawai Bertugas guna /user/email.
+Route::middleware('auth')->controller(EmailController::class)->group(function () {
+    Route::get('/pka/email-preview', 'index')->name('emails.preview');
+    Route::get('/pka/email-raw/{id?}', 'papar')->name('emails.raw');
+    Route::post('/email/tanda-dibaca', 'tandaSemuaDibaca')->name('emails.tanda_dibaca');
+    Route::get('/notifikasi/terkini', 'terkini')->name('notifikasi.terkini');
+    Route::post('/email/padam', 'padamBanyak')->name('emails.padam_banyak');
+    Route::delete('/email/{id}', 'padam')->name('emails.padam');
+});
 require __DIR__.'/auth.php';

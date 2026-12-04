@@ -26,7 +26,8 @@ const menu = [
                 <a v-if="m.tengah" :href="m.href" :aria-current="m.kunci === props.aktif ? 'page' : undefined"
                     class="flex flex-col items-center gap-1 text-[11px] font-semibold active:scale-95 transition"
                     :class="m.kunci === props.aktif ? 'text-blue-600' : 'text-slate-500'">
-                    <span class="-mt-9 grid size-16 place-items-center rounded-full text-[22px] text-white
+                    <span
+                        class="-mt-9 grid size-16 place-items-center rounded-full text-[22px] text-white
                         bg-gradient-to-r from-blue-600 to-violet-800 shadow-lg shadow-purple-900/30 ring-[5px] ring-[#f4f8fe]">
                         <font-awesome-icon :icon="m.fa" />
                     </span>
@@ -39,7 +40,8 @@ const menu = [
                         <font-awesome-icon :icon="m.fa" />
                     </span>
                     {{ m.label }}
-                    <span class="size-1 rounded-full" :class="m.kunci === props.aktif ? 'bg-blue-600' : 'bg-transparent'"></span>
+                    <span class="size-1 rounded-full"
+                        :class="m.kunci === props.aktif ? 'bg-blue-600' : 'bg-transparent'"></span>
                 </a>
             </li>
         </ul>

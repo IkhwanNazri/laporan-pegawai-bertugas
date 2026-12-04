@@ -63,6 +63,33 @@ class User extends Authenticatable
         return $this->belongsTo(Personel::class, 'no_ic', 'nokp');
     }
 
+    /**
+     * E-mel sebenar untuk dihantar: utamakan e-mel dalam DB personel,
+     * jika tiada guna e-mel akaun sistem.
+     */
+    public function emailRasmi(): ?string
+    {
+        return $this->personel?->email ?: $this->email;
+    }
+
+    /**
+     * Bahagian pegawai: dari akaun sistem, atau dari DB personel (dan simpan).
+     */
+    public function bahagianRasmi(): ?Bahagian
+    {
+        if ($this->bahagian_id && $this->bahagian) {
+            return $this->bahagian;
+        }
+
+        $bahagian = $this->personel?->bahagianSistem();
+        if ($bahagian) {
+            $this->update(['bahagian_id' => $bahagian->id]);
+            $this->setRelation('bahagian', $bahagian);
+        }
+
+        return $bahagian;
+    }
+
     public function jadualTugas()
     {
         return $this->hasMany(Jadual::class, 'user_id');

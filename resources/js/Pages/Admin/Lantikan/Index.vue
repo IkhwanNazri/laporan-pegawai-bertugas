@@ -3,6 +3,7 @@ import { ref, computed, watch } from 'vue'
 import { router } from '@inertiajs/vue3'
 import AppLayout from '../../../Layouts/AppLayout.vue'
 import { roles } from '../roles.js'
+import { useSahkan } from '../../../composables/useSahkan.js'
 
 const props = defineProps({
     jenis: Object,
@@ -46,29 +47,65 @@ const bahagianDitapis = computed(() => {
 const cariPegawai = ref('')
 watch(cariBahagian, (q) => { cariPegawai.value = q })
 
+// ---- Tapis kelayakan bertugas ----
+// kecuali_gred: gred 48 ke atas (automatik, garis panduan); dikecualikan: ditanda manual oleh Admin
+const tidakLayak = (p) => p.kecuali_gred || p.dikecualikan
+const tapisKelayakan = ref('semua') // semua | layak | dikecualikan
+const pilihanKelayakan = computed(() => {
+    const semua = (dipilih.value?.pegawai ?? []).filter(p => p.role !== props.jenis.role)
+    return [
+        { kunci: 'semua', label: 'Semua', bil: semua.length },
+        { kunci: 'layak', label: 'Layak bertugas', bil: semua.filter(p => !tidakLayak(p)).length },
+        { kunci: 'dikecualikan', label: 'Dikecualikan', bil: semua.filter(tidakLayak).length },
+    ]
+})
+
 const senaraiPegawai = computed(() => {
     if (!dipilih.value) return []
     const q = cariPegawai.value.trim().toLowerCase()
     return dipilih.value.pegawai
         .filter(p => p.role !== props.jenis.role)
         .filter(p => !q || p.name.toLowerCase().includes(q) || (p.jawatan ?? '').toLowerCase().includes(q))
+        .filter(p => tapisKelayakan.value === 'semua' || (tapisKelayakan.value === 'layak' ? !tidakLayak(p) : tidakLayak(p)))
         .sort((a, b) => dicadangkan(b) - dicadangkan(a))
 })
 
 // ---- Tindakan ----
-const lantik = (p) => {
+const { sahkan } = useSahkan()
+
+const lantik = async (p) => {
     const sedia = dilantikDalam(dipilih.value)
     if (sedia.length) {
         const nama = sedia.map(s => s.name).join(', ')
-        if (!confirm(`${dipilih.value.singkatan} sudah ada ${props.jenis.singkatan} (${nama}). Tambah ${p.name} juga?`)) return
+        const ok = await sahkan({
+            tajuk: `Tambah ${props.jenis.singkatan} lagi?`,
+            mesej: `${dipilih.value.singkatan} sudah ada ${props.jenis.singkatan}: ${nama}.\n${p.name} akan dilantik juga.`,
+            butang: 'Lantik',
+        })
+        if (!ok) return
     }
     router.post(baseUrl.value, { nokp: p.nokp }, { preserveScroll: true, preserveState: true })
 }
 
-const gugurkan = (userId, nama) => {
-    if (confirm(`Gugurkan ${nama} daripada ${props.jenis.singkatan}? Peranan akan jadi Pegawai Bertugas.`)) {
-        router.delete(`${baseUrl.value}/${userId}`, { preserveScroll: true, preserveState: true })
-    }
+const kecualikan = async (p) => {
+    const ok = await sahkan({
+        tajuk: `Kecualikan ${p.name}?`,
+        mesej: 'Nama ini tidak akan muncul dalam borang jadual dan laporan Pegawai Bertugas. Boleh dibatalkan kemudian.',
+        butang: 'Kecualikan',
+        bahaya: true,
+    })
+    if (ok) router.post('/admin/pengecualian', { nokp: p.nokp }, { preserveScroll: true, preserveState: true })
+}
+const batalKecuali = (p) => router.delete(`/admin/pengecualian/${encodeURIComponent(p.nokp)}`, { preserveScroll: true, preserveState: true })
+
+const gugurkan = async (userId, nama) => {
+    const ok = await sahkan({
+        tajuk: `Gugurkan ${nama}?`,
+        mesej: `${nama} tidak lagi ${props.jenis.singkatan}. Peranan akan kembali kepada Pegawai Bertugas.`,
+        butang: 'Gugurkan',
+        bahaya: true,
+    })
+    if (ok) router.delete(`${baseUrl.value}/${userId}`, { preserveScroll: true, preserveState: true })
 }
 </script>
 
@@ -136,6 +173,21 @@ const gugurkan = (userId, nama) => {
                             class="w-full sm:w-64 rounded-xl border-gray-200 text-sm focus:border-purple-700 focus:ring-purple-700">
                     </div>
 
+                    <!-- Tapis kelayakan bertugas -->
+                    <div class="flex flex-wrap items-center gap-2 mb-4">
+                        <div class="flex gap-1 p-1 bg-gray-100 rounded-xl" role="tablist" aria-label="Kelayakan bertugas">
+                            <button v-for="t in pilihanKelayakan" :key="t.kunci" type="button" role="tab"
+                                :aria-selected="tapisKelayakan === t.kunci" @click="tapisKelayakan = t.kunci"
+                                :class="['px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors',
+                                    tapisKelayakan === t.kunci ? 'bg-white text-purple-900 shadow-sm' : 'text-gray-500 hover:text-gray-800']">
+                                {{ t.label }} <span class="opacity-60">({{ t.bil }})</span>
+                            </button>
+                        </div>
+                        <p class="text-xs text-gray-500">
+                            Pegawai dikecualikan tidak muncul dalam borang jadual dan laporan. Gred 48 ke atas dikecualikan secara automatik.
+                        </p>
+                    </div>
+
                     <ul class="grid sm:grid-cols-2 xl:grid-cols-3 gap-2">
                         <li v-for="p in senaraiPegawai" :key="p.nokp"
                             :class="['flex items-center justify-between gap-3 p-3 rounded-xl border',
@@ -150,11 +202,23 @@ const gugurkan = (userId, nama) => {
                                     </span>
                                 </p>
                                 <p class="text-xs text-gray-500 truncate">{{ p.jawatan ?? '-' }} <span v-if="p.gred">· {{ p.gred }}</span></p>
+                                <p class="mt-1 flex flex-wrap gap-1">
+                                    <span v-if="p.kecuali_gred" class="text-[10px] px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 font-semibold">Dikecualikan · gred 48+</span>
+                                    <span v-else-if="p.dikecualikan" class="text-[10px] px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-semibold">Dikecualikan bertugas</span>
+                                </p>
                             </div>
-                            <button v-if="bolehDilantik(p)" @click="lantik(p)"
-                                class="shrink-0 px-4 py-1.5 text-xs font-semibold rounded-full border border-purple-900 text-purple-900 hover:bg-purple-900 hover:text-white transition-colors">
-                                Lantik
-                            </button>
+                            <div class="shrink-0 flex flex-col items-end gap-1.5">
+                                <button v-if="bolehDilantik(p)" @click="lantik(p)"
+                                    class="px-4 py-1.5 text-xs font-semibold rounded-full border border-purple-900 text-purple-900 hover:bg-purple-900 hover:text-white transition-colors">
+                                    Lantik
+                                </button>
+                                <template v-if="!p.kecuali_gred">
+                                    <button v-if="p.dikecualikan" @click="batalKecuali(p)" type="button"
+                                        class="text-[11px] font-semibold text-emerald-700 hover:underline">Batal kecuali</button>
+                                    <button v-else @click="kecualikan(p)" type="button"
+                                        class="text-[11px] font-semibold text-gray-500 hover:text-red-700 hover:underline">Kecualikan</button>
+                                </template>
+                            </div>
                         </li>
                         <li v-if="!senaraiPegawai.length" class="col-span-full py-6 text-center text-sm text-gray-400">Tiada pegawai ditemui.</li>
                     </ul>
