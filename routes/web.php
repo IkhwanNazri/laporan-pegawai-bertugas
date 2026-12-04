@@ -121,9 +121,6 @@ Route::middleware(['auth', 'role:pegawai_keselamatan_aras'])
 Route::post('/pka/jadual/{id}/reminder', [JadualPkaController::class, 'reminder'])
     ->name('pka.jadual.reminder');
 
-Route::delete('/pka/jadual/bulk-delete', [JadualPkaController::class, 'bulkDelete'])
-    ->name('pka.jadual.bulk-delete');
-
 Route::post('/pka/jadual/bulk-delete', [JadualPkaController::class, 'bulkDelete'])
     ->name('pka.jadual.bulk-delete');
 Route::post('/pka/jadual/bulk-email', [JadualPkaController::class, 'bulkEmail'])
