@@ -22,6 +22,7 @@ class PengaktifanAkaunMail extends Mailable
         public User $user,
         public ?string $pautan = null,
         public ?string $kataLaluan = null,
+        public ?string $pautanSalin = null,
     ) {}
 
     public function envelope(): Envelope

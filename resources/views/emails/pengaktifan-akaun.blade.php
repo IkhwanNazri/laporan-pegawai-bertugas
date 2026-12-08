@@ -2,6 +2,8 @@
 
 @php
     $inden = 'margin:0; padding-left:36px;';
+    $failIkon = public_path('asset/emel/ikon-salin.png');
+    $ikonSalin = isset($message) ? $message->embed($failIkon) : asset('asset/emel/ikon-salin.png');
 @endphp
 
 @section('tajuk', $kataLaluan ? 'Pengaktifan Akaun Sistem Pegawai Bertugas' : 'Set Semula Kata Laluan Sistem Pegawai Bertugas')
@@ -26,26 +28,28 @@
             <tr>
                 <td style="padding:16px 20px 0;">
                     <p style="margin:0; font-size:11px; font-weight:bold; letter-spacing:0.6px; color:#64748b; text-transform:uppercase;">Kata Laluan Sementara</p>
-                    {{-- user-select:all: satu ketikan memilih keseluruhan kata laluan untuk disalin --}}
-                    <div style="margin:6px 0 0; padding:12px 16px; background-color:#ffffff; border:1px dashed #94a3b8; border-radius:8px; font-family:'Courier New', Courier, monospace; font-size:22px; font-weight:bold; letter-spacing:3px; color:#1e3a8a; text-align:center; -webkit-user-select:all; user-select:all;">{{ $kataLaluan }}</div>
-                    <p style="margin:6px 0 0; font-size:11px; color:#64748b;">Ketik pada kata laluan untuk memilih semuanya, kemudian salin dan tampal di halaman log masuk.</p>
-                </td>
-            </tr>
-            <tr>
-                <td style="padding:18px 20px 20px;">
-                    <table role="presentation" cellpadding="0" cellspacing="0">
+                    {{-- Kata laluan + ikon salin. Aplikasi e-mel tidak membenarkan butang salin terus,
+                         jadi ikon membuka halaman sistem yang mempunyai butang Salin sebenar. --}}
+                    <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin:6px 0 0; background-color:#ffffff; border:1px dashed #94a3b8; border-radius:8px;">
                         <tr>
-                            <td style="background-color:#1e3a8a; border-radius:8px;">
-                                <a href="{{ $urlLogin }}" target="_blank"
-                                    style="display:inline-block; padding:12px 28px; font-size:14px; font-weight:bold; color:#ffffff; text-decoration:none;">Log Masuk Sistem &rarr;</a>
-                            </td>
+                            <td style="padding:10px 14px; font-family:'Courier New', Courier, monospace; font-size:22px; font-weight:bold; color:#1e3a8a;">{{ $kataLaluan }}</td>
+                            @if ($pautanSalin)
+                                <td width="44" align="right" style="padding:6px 6px 6px 0;">
+                                    <a href="{{ $pautanSalin }}" target="_blank" title="Salin kata laluan"
+                                        style="display:inline-block; width:40px; height:40px; line-height:40px; text-align:center; background-color:#1e3a8a; border-radius:8px; text-decoration:none;">
+                                        <img src="{{ $ikonSalin }}" width="22" height="22" alt="Salin" style="display:inline-block; vertical-align:middle; border:0;">
+                                    </a>
+                                </td>
+                            @endif
                         </tr>
                     </table>
+                    <p style="margin:6px 0 0; font-size:11px; color:#64748b;">Tekan ikon salin untuk menyalin kata laluan. No. Kad Pengenalan akan diisi secara automatik di halaman log masuk.</p>
                 </td>
             </tr>
+            <tr><td style="height:20px; font-size:0; line-height:0;">&nbsp;</td></tr>
         </table>
 
-        <p style="margin:16px 0 0;">2.Sekiranya butang tidak berfungsi, salin pautan berikut ke pelayar web:</p>
+        <p style="margin:16px 0 0;">2.Halaman log masuk Sistem Pegawai Bertugas:</p>
         <p style="{{ $inden }}"><strong>Pautan :</strong> <a href="{{ $urlLogin }}" style="color:#1155cc;">{{ $urlLogin }}</a></p>
 
         <p style="margin:24px 0 0; font-weight:bold; font-style:italic;">*akaun diaktifkan atas permohonan pengguna melalui halaman log masuk sistem.</p>

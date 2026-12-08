@@ -1,6 +1,6 @@
 <script setup>
 import { Head, useForm } from '@inertiajs/vue3'
-import { nextTick, reactive, ref, watch } from 'vue'
+import { nextTick, onMounted, reactive, ref, watch } from 'vue'
 import axios from 'axios'
 import BrandWaves from './BrandWaves.vue'
 import ParticleWave from './ParticleWave.vue'
@@ -9,13 +9,15 @@ import LoadingLogo from './LoadingLogo.vue'
 const photoUrl = '/asset/f9-bg.jpg'
 const logoUrl = '/asset/logo.PNG'
 
-defineProps({
+const props = defineProps({
     status: { type: String, default: null },
     statusRalat: { type: String, default: null },
+    noIcAwal: { type: String, default: null },        // dari ikon salin dalam e-mel pengaktifan
+    kataLaluanSalin: { type: String, default: null }, // kata laluan sementara untuk panel salin
 })
 
 const form = useForm({
-    no_ic: '',
+    no_ic: props.noIcAwal ?? '',
     password: '',
     remember: false,
 })
@@ -100,6 +102,51 @@ const hantarPermintaan = async () => {
         popup.memproses = false
     }
 }
+
+// ---- Panel salin kata laluan (dibuka dari ikon salin dalam e-mel) ----
+// Salin -> tanda ✓ -> kad menggelongsor ke borang log masuk (No. KP sudah diisi)
+const paparSalin = ref(!!props.kataLaluanSalin)
+const disalin = ref(false)
+const salinGagal = ref(false)
+
+// navigator.clipboard hanya wujud di HTTPS; di HTTP (alamat IP pelayan) guna cara lama
+const salinTeks = async (teks) => {
+    if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(teks)
+        return
+    }
+    const kotak = document.createElement('textarea')
+    kotak.value = teks
+    kotak.setAttribute('readonly', '')
+    Object.assign(kotak.style, { position: 'fixed', top: '0', left: '0', opacity: '0' })
+    document.body.appendChild(kotak)
+    kotak.focus()
+    kotak.setSelectionRange(0, teks.length) // iOS perlukan julat pilihan
+    const ok = document.execCommand('copy')
+    document.body.removeChild(kotak)
+    if (!ok) throw new Error('salin gagal')
+}
+
+const salinKataLaluan = async () => {
+    salinGagal.value = false
+    try {
+        await salinTeks(props.kataLaluanSalin)
+        disalin.value = true
+        setTimeout(() => {
+            paparSalin.value = false
+            setTimeout(() => inputKataLaluan.value?.focus(), 450) // selepas animasi gelongsor
+        }, 900)
+    } catch {
+        salinGagal.value = true
+    }
+}
+
+onMounted(() => {
+    if (!props.noIcAwal) return
+    semakan.noIc = noIcBersih(props.noIcAwal)
+    semakan.status = 'aktif' // tanda ✓ sahaja
+    if (!paparSalin.value) nextTick(() => inputKataLaluan.value?.focus())
+})
 </script>
 
 <template>
@@ -186,6 +233,33 @@ const hantarPermintaan = async () => {
                                 <p class="mt-3 text-lg sm:text-xl font-medium text-[#3b1570]">Laporan Pegawai Bertugas
                                 </p>
                             </header> -->
+                            <Transition name="slaid" mode="out-in">
+                            <!-- Panel salin kata laluan (dari ikon salin dalam e-mel pengaktifan) -->
+                            <div v-if="paparSalin" key="salin">
+                                <h2 class="text-2xl font-bold text-black">Kata laluan sementara</h2>
+                                <span class="text-sm font-light text-slate-500">Salin kata laluan anda untuk log masuk.</span>
+
+                                <div class="mt-7 flex items-center gap-2 rounded-2xl border border-dashed border-[#4a2a7a]/40 bg-[#f6f2fd] p-2 pl-5">
+                                    <span class="flex-1 select-all break-all font-mono text-2xl font-bold tracking-wider text-[#2a0a5e]">{{ kataLaluanSalin }}</span>
+                                    <button type="button" @click="salinKataLaluan" :aria-label="disalin ? 'Disalin' : 'Salin kata laluan'"
+                                        class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-white transition active:scale-90"
+                                        :class="disalin ? 'bg-green-600' : 'bg-gradient-to-r from-blue-600 to-violet-800'">
+                                        <svg v-if="!disalin" class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <rect x="9" y="9" width="12" height="12" rx="2" />
+                                            <path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" />
+                                        </svg>
+                                        <svg v-else class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <path d="M5 13l4 4L19 7" />
+                                        </svg>
+                                    </button>
+                                </div>
+                                <p class="mt-3 h-5 text-sm" aria-live="polite">
+                                    <span v-if="disalin" class="font-semibold text-green-700">Disalin. Membuka halaman log masuk...</span>
+                                    <span v-else-if="salinGagal" class="text-red-600">Tidak dapat menyalin. Tekan lama pada kata laluan untuk salin.</span>
+                                </p>
+                            </div>
+
+                            <div v-else key="login">
                             <div>
                                 <h2 class="text-2xl font-bold text-black slide-in delay-3">Log Masuk</h2>
 
@@ -287,6 +361,8 @@ const hantarPermintaan = async () => {
                                     </button>
                                 </p>
                             </form>
+                            </div>
+                            </Transition>
                         </div>
                     </div>
 
@@ -359,6 +435,26 @@ const hantarPermintaan = async () => {
 </template>
 
 <style>
+/* Gelongsor panel salin -> borang log masuk */
+.slaid-enter-active,
+.slaid-leave-active {
+    transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+}
+.slaid-leave-to {
+    transform: translateX(-40px);
+    opacity: 0;
+}
+.slaid-enter-from {
+    transform: translateX(40px);
+    opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+    .slaid-enter-active,
+    .slaid-leave-active { transition: opacity 0.2s ease; }
+    .slaid-leave-to,
+    .slaid-enter-from { transform: none; }
+}
+
 @font-face {
     font-family: 'Poppins';
     src: url('/asset/fonts/Poppins-Regular.ttf') format('truetype');

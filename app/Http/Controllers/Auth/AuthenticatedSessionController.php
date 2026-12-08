@@ -21,6 +21,8 @@ class AuthenticatedSessionController extends Controller
         return Inertia::render('Auth/Login', [
             'status' => session('status'),
             'statusRalat' => session('status_ralat'),
+            // Diisi oleh halaman "Salin kata laluan" (ikon salin dalam e-mel pengaktifan)
+            'noIcAwal' => session()->pull('no_ic_login'),
         ]);
     }
 

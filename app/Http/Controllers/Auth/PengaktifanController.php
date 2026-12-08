@@ -10,6 +10,8 @@ use App\Models\User;
 use App\Notifications\UserInboxNotification;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
@@ -33,6 +35,9 @@ use Inertia\Inertia;
 class PengaktifanController extends Controller
 {
     public const TEMPOH_PAUTAN_MINIT = 60;
+
+    /** Tempoh ikon salin dalam e-mel pengaktifan boleh digunakan */
+    public const TEMPOH_SALIN_MINIT = 24 * 60;
 
     private const HAD_CUBAAN = 3;          // permintaan
     private const HAD_TEMPOH_SAAT = 900;   // setiap 15 minit
@@ -100,7 +105,14 @@ class PengaktifanController extends Controller
         } else {
             // Pengaktifan: kata laluan dijana & dihantar terus
             $kataLaluan = User::tanpaAudit(fn () => $user->janaKataLaluan());
-            $mel = new PengaktifanAkaunMail($user, kataLaluan: $kataLaluan);
+            // Ikon "Salin" dalam e-mel membuka halaman sistem yang boleh menyalin kata laluan.
+            // Kata laluan disimpan terenkrip dalam cache selama pautan sah sahaja.
+            Cache::put(self::kunciSalin($user), Crypt::encryptString($kataLaluan), now()->addMinutes(self::TEMPOH_SALIN_MINIT));
+            $pautanSalin = URL::temporarySignedRoute('akaun.salin', now()->addMinutes(self::TEMPOH_SALIN_MINIT), [
+                'user' => $user->id,
+                'cap' => $user->capKataLaluan(),
+            ]);
+            $mel = new PengaktifanAkaunMail($user, kataLaluan: $kataLaluan, pautanSalin: $pautanSalin);
             $jenis = 'kata_laluan';
             $keterangan = 'Kata laluan dijana dan dihantar ke ' . User::sorokEmel($emel) . '.';
 
@@ -131,6 +143,32 @@ class PengaktifanController extends Controller
             'minit' => self::TEMPOH_PAUTAN_MINIT,
             'hari' => User::TEMPOH_KATA_LALUAN_DIJANA_HARI,
         ]);
+    }
+
+    /**
+     * Ikon salin dalam e-mel pengaktifan: buka halaman log masuk dengan panel salin kata laluan.
+     * Tidak log masuk; selepas disalin, kad menggelongsor ke borang log masuk (No. KP sudah diisi).
+     */
+    public function salin(Request $request, User $user)
+    {
+        $simpanan = $user->kata_laluan_dijana && $this->pautanSah($request, $user)
+            ? Cache::get(self::kunciSalin($user))
+            : null;
+
+        if (! $simpanan) {
+            return redirect()->route('login')->with('status_ralat',
+                'Pautan salin kata laluan sudah tamat tempoh. Sila taip kata laluan dari e-mel, atau tekan "Lupa kata laluan?".');
+        }
+
+        return Inertia::render('Auth/Login', [
+            'noIcAwal' => $user->no_ic,
+            'kataLaluanSalin' => Crypt::decryptString($simpanan),
+        ]);
+    }
+
+    private static function kunciSalin(User $user): string
+    {
+        return 'kata-laluan-sementara:' . $user->id;
     }
 
     /**

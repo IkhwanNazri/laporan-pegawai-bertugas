@@ -20,6 +20,7 @@ Route::post('login', [AuthenticatedSessionController::class, 'store']);
 // dan lupa kata laluan (pautan e-mel bertandatangan, sekali guna)
 Route::post('akaun/semak', [PengaktifanController::class, 'semak'])->middleware('throttle:30,1')->name('akaun.semak');
 Route::post('akaun/aktif', [PengaktifanController::class, 'minta'])->name('akaun.aktif');
+Route::get('akaun/salin/{user}', [PengaktifanController::class, 'salin'])->name('akaun.salin');
 Route::get('akaun/tetapkan/{user}', [PengaktifanController::class, 'borang'])->name('akaun.tetapkan');
 Route::post('akaun/tetapkan/{user}', [PengaktifanController::class, 'simpan'])->name('akaun.tetapkan.simpan');
 
