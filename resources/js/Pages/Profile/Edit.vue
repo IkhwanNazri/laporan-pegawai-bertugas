@@ -1,9 +1,10 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { useForm } from '@inertiajs/vue3'
+import { useForm, usePage } from '@inertiajs/vue3'
 import AppLayout from '../../Layouts/AppLayout.vue'
 import MobileBottomNav from '../Components/MobileBottomNav.vue'
 import HiasanBawah from '../Components/HiasanBawah.vue'
+import ButangMata from '../Components/ButangMata.vue'
 import { useIsMobile } from '../../composables/useIsMobile.js'
 
 const props = defineProps({ user: Object, status: String })
@@ -23,6 +24,13 @@ const profil = useForm({ name: props.user.name, no_ic: props.user.no_ic })
 const simpanProfil = () => profil.patch('/profile', { preserveScroll: true })
 
 const kataLaluan = useForm({ current_password: '', password: '', password_confirmation: '' })
+
+// Kata laluan sementara (dari e-mel / reset Pentadbir): medan "Semasa" tidak diperlukan
+const page = usePage()
+const perluKataLaluanSemasa = computed(() => !(page.props.kataLaluan?.dijana || page.props.kataLaluan?.sementara))
+
+// Ikon mata: tunjuk / sembunyi setiap medan kata laluan
+const tunjuk = ref({ semasa: false, baharu: false, sahkan: false })
 const simpanKataLaluan = () =>
     kataLaluan.put('/password', {
         errorBag: 'updatePassword',
@@ -62,7 +70,7 @@ const kad = 'p-6 bg-white shadow-sm rounded-2xl border border-gray-100'
             </span>
             <span class="min-w-0">
                 <span class="block truncate text-[12px] font-semibold leading-tight tracking-[-0.02em]">{{ user.name
-                    }}</span>
+                }}</span>
                 <span class="mt-0.5 block text-[12px] tabular-nums text-[#5a6a85]">No. KP {{ user.no_ic }}</span>
                 <span
                     class="mt-2 inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#3a86ff] to-[#1a5fd6] px-3 py-1 text-[11px] font-bold uppercase tracking-[0.06em] text-white">
@@ -105,40 +113,46 @@ const kad = 'p-6 bg-white shadow-sm rounded-2xl border border-gray-100'
         </form>
 
         <!-- Tukar kata laluan -->
-        <!-- <form @submit.prevent="simpanKataLaluan"
+        <form @submit.prevent="simpanKataLaluan"
             class="mt-3 rounded-[28px] bg-white px-5 pb-4 pt-4 shadow-[0_6px_20px_rgba(27,58,107,0.06)]">
             <div class="flex items-baseline justify-between">
                 <h2 class="text-[12px] font-semibold uppercase tracking-[0.08em] text-[#8a97ad]">Tukar kata laluan</h2>
                 <span v-if="kataLaluan.recentlySuccessful"
                     class="text-[12px] font-semibold text-emerald-600">Disimpan</span>
             </div>
-            <label class="mt-3 flex items-center justify-between gap-4 border-b border-[#eef2f8] py-3">
-                <span class="shrink-0 text-[14px]">Semasa</span>
-                <input v-model="kataLaluan.current_password" type="password" autocomplete="current-password"
-                    placeholder="••••••"
-                    class="min-w-0 flex-1 border-0 bg-transparent p-0 text-right text-[15px] font-semibold placeholder:text-[#c3cbd8] focus:ring-0">
-            </label>
-            <p v-if="kataLaluan.errors.current_password" class="mt-1 text-right text-[11px] text-red-600">{{
-                kataLaluan.errors.current_password }}</p>
-            <label class="flex items-center justify-between gap-4 border-b border-[#eef2f8] py-3">
+            <template v-if="perluKataLaluanSemasa">
+                <label class="mt-3 flex items-center justify-between gap-4 border-b border-[#eef2f8] py-3">
+                    <span class="shrink-0 text-[14px]">Semasa</span>
+                    <input v-model="kataLaluan.current_password" :type="tunjuk.semasa ? 'text' : 'password'" autocomplete="current-password"
+                        placeholder="••••••"
+                        class="min-w-0 flex-1 border-0 bg-transparent p-0 text-right text-[15px] font-semibold placeholder:text-[#c3cbd8] focus:ring-0">
+                    <ButangMata :tunjuk="tunjuk.semasa" @togol="tunjuk.semasa = !tunjuk.semasa" />
+                </label>
+                <p v-if="kataLaluan.errors.current_password" class="mt-1 text-right text-[11px] text-red-600">{{
+                    kataLaluan.errors.current_password }}</p>
+            </template>
+            <label class="flex items-center justify-between gap-4 border-b border-[#eef2f8] py-3"
+                :class="!perluKataLaluanSemasa && 'mt-3'">
                 <span class="shrink-0 text-[14px]">Baharu</span>
-                <input v-model="kataLaluan.password" type="password" autocomplete="new-password" placeholder="••••••"
+                <input v-model="kataLaluan.password" :type="tunjuk.baharu ? 'text' : 'password'" autocomplete="new-password" placeholder="••••••"
                     class="min-w-0 flex-1 border-0 bg-transparent p-0 text-right text-[15px] font-semibold placeholder:text-[#c3cbd8] focus:ring-0">
+                <ButangMata :tunjuk="tunjuk.baharu" @togol="tunjuk.baharu = !tunjuk.baharu" />
             </label>
             <p v-if="kataLaluan.errors.password" class="mt-1 text-right text-[11px] text-red-600">{{
                 kataLaluan.errors.password
-                }}</p>
+            }}</p>
             <label class="flex items-center justify-between gap-4 py-3">
                 <span class="shrink-0 text-[14px]">Sahkan</span>
-                <input v-model="kataLaluan.password_confirmation" type="password" autocomplete="new-password"
+                <input v-model="kataLaluan.password_confirmation" :type="tunjuk.sahkan ? 'text' : 'password'" autocomplete="new-password"
                     placeholder="••••••"
                     class="min-w-0 flex-1 border-0 bg-transparent p-0 text-right text-[15px] font-semibold placeholder:text-[#c3cbd8] focus:ring-0">
+                <ButangMata :tunjuk="tunjuk.sahkan" @togol="tunjuk.sahkan = !tunjuk.sahkan" />
             </label>
             <button :disabled="kataLaluan.processing"
                 class="mt-2 h-11 w-full rounded-2xl bg-[#eef3fb] text-[14px] font-semibold text-[#1a5fd6] transition active:scale-[0.98] disabled:opacity-50">
                 Simpan
             </button>
-        </form> -->
+        </form>
 
         <!-- Log keluar -->
         <form action="/logout" method="POST" class="mt-3">
@@ -207,24 +221,33 @@ const kad = 'p-6 bg-white shadow-sm rounded-2xl border border-gray-100'
             <p class="mt-1 text-sm text-gray-600">Gunakan kata laluan yang panjang dan sukar diteka.</p>
 
             <form @submit.prevent="simpanKataLaluan" class="mt-6 space-y-4 max-w-xl">
-                <div>
+                <div v-if="perluKataLaluanSemasa">
                     <label class="block text-sm font-medium text-gray-700">Kata Laluan Semasa</label>
-                    <input v-model="kataLaluan.current_password" type="password" autocomplete="current-password"
-                        :class="input">
+                    <div class="relative">
+                        <input v-model="kataLaluan.current_password" :type="tunjuk.semasa ? 'text' : 'password'" autocomplete="current-password"
+                            :class="[input, 'pr-10']">
+                        <span class="absolute right-2 top-1/2 -translate-y-1/2 pt-1"><ButangMata :tunjuk="tunjuk.semasa" @togol="tunjuk.semasa = !tunjuk.semasa" /></span>
+                    </div>
                     <p v-if="kataLaluan.errors.current_password" class="text-xs text-red-600 mt-1">{{
                         kataLaluan.errors.current_password }}</p>
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-gray-700">Kata Laluan Baharu</label>
-                    <input v-model="kataLaluan.password" type="password" autocomplete="new-password" :class="input">
+                    <div class="relative">
+                        <input v-model="kataLaluan.password" :type="tunjuk.baharu ? 'text' : 'password'" autocomplete="new-password" :class="[input, 'pr-10']">
+                        <span class="absolute right-2 top-1/2 -translate-y-1/2 pt-1"><ButangMata :tunjuk="tunjuk.baharu" @togol="tunjuk.baharu = !tunjuk.baharu" /></span>
+                    </div>
                     <p v-if="kataLaluan.errors.password" class="text-xs text-red-600 mt-1">{{ kataLaluan.errors.password
-                        }}
+                    }}
                     </p>
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-gray-700">Sahkan Kata Laluan</label>
-                    <input v-model="kataLaluan.password_confirmation" type="password" autocomplete="new-password"
-                        :class="input">
+                    <div class="relative">
+                        <input v-model="kataLaluan.password_confirmation" :type="tunjuk.sahkan ? 'text' : 'password'" autocomplete="new-password"
+                            :class="[input, 'pr-10']">
+                        <span class="absolute right-2 top-1/2 -translate-y-1/2 pt-1"><ButangMata :tunjuk="tunjuk.sahkan" @togol="tunjuk.sahkan = !tunjuk.sahkan" /></span>
+                    </div>
                 </div>
                 <div class="flex items-center gap-4">
                     <button :disabled="kataLaluan.processing"

@@ -79,7 +79,7 @@ const padamDibaca = async () => {
                 class="pointer-events-none absolute -right-2 -top-4 select-none text-[110px] font-extrabold leading-none tracking-[-0.05em] text-[#0e1e3b]/[0.04]">Inbox</span>
             <h1 class="relative text-[44px] font-semibold leading-none tracking-[-0.04em]">Peti masuk</h1>
             <p class="relative mt-2 text-[13px] text-[#5a6a85]">
-                <template v-if="belumDibaca">{{ belumDibaca }} e-mel belum dibaca</template>
+                <template v-if="belumDibaca">{{ belumDibaca }} - Emel belum dibaca</template>
                 <template v-else>Semua e-mel telah dibaca</template>
                 <button v-if="belumDibaca" type="button" @click="tandaSemua" class="ml-1 font-semibold text-[#1a6bf0]">·
                     Tandakan semua
@@ -102,13 +102,13 @@ const padamDibaca = async () => {
                         <span class="flex items-baseline justify-between gap-3">
                             <span class="truncate text-[14px]"
                                 :class="e.unread ? 'font-bold' : 'font-medium text-[#5a6a85]'">{{
-                                e.tajuk }}</span>
+                                    e.tajuk }}</span>
                             <span class="shrink-0 text-[11px]"
                                 :class="e.unread ? 'font-semibold text-[#1a6bf0]' : 'text-[#8a97ad]'">{{ e.masa
                                 }}</span>
                         </span>
                         <span class="mt-0.5 line-clamp-2 block text-[12px] leading-snug text-[#8a97ad]">{{ e.mesej
-                            }}</span>
+                        }}</span>
                         <span v-if="e.kategori"
                             class="mt-1.5 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold"
                             :class="kategoriEmel(e.kategori).kelas">{{ kategoriEmel(e.kategori).label }}</span>
