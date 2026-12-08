@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\LogAudit;
 use App\Models\Pegawai;
 use App\Models\PengecualianBertugas;
 use App\Models\User;
@@ -79,7 +80,10 @@ class LantikanController extends Controller
             return back()->with('error', e($pegawai->name).' memegang peranan lain. Gugurkan dahulu.');
         }
 
-        $this->lantik($pegawai, $user, $config['role']);
+        $roleLama = $user?->role;
+        $dilantik = User::tanpaAudit(fn () => $this->lantik($pegawai, $user, $config['role']));
+        LogAudit::rekod('lantik', 'lantikan', "{$pegawai->name} dilantik sebagai {$config['singkatan']}.", $dilantik,
+            nilaiLama: ['role' => $roleLama], nilaiBaru: ['role' => $config['role']]);
 
         return back()->with('success', "{$pegawai->name} dilantik sebagai {$config['singkatan']}.");
     }
@@ -92,7 +96,9 @@ class LantikanController extends Controller
         $this->pastikanDibenarkan($jenis);
         abort_unless($user->role === self::JENIS[$jenis]['role'], 404);
 
-        $user->update(['role' => self::PEGAWAI_BERTUGAS]);
+        User::tanpaAudit(fn () => $user->update(['role' => self::PEGAWAI_BERTUGAS]));
+        LogAudit::rekod('gugur_lantikan', 'lantikan', "{$user->name} digugurkan sebagai " . self::JENIS[$jenis]['singkatan'] . '.', $user,
+            nilaiLama: ['role' => self::JENIS[$jenis]['role']], nilaiBaru: ['role' => self::PEGAWAI_BERTUGAS]);
 
         return back()->with('success', "{$user->name} tidak lagi ".self::JENIS[$jenis]['singkatan'].'.');
     }
@@ -121,7 +127,7 @@ class LantikanController extends Controller
         return back()->with('success', "{$rekod->nama} boleh dijadualkan semula.");
     }
 
-    private function lantik(Pegawai $pegawai, ?User $user, string $role): void
+    private function lantik(Pegawai $pegawai, ?User $user, string $role): User
     {
         if ($user) {
             $user->update([
@@ -129,10 +135,10 @@ class LantikanController extends Controller
                 'bahagian_id' => $user->bahagian_id ?: $pegawai->bahagianSistem()?->id,
             ]);
 
-            return;
+            return $user;
         }
 
-        User::create([
+        return User::create([
             'name' => $pegawai->name,
             'no_ic' => $pegawai->nokp,
             'password' => Str::random(40),

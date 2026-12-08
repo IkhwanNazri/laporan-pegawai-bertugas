@@ -143,6 +143,38 @@ const belumDibaca = computed(() => notifikasiLangsung.belumDibaca ?? usePage().p
 
 const tarikhHariIni = hariIni.toLocaleDateString('ms-MY', { weekday: 'long', day: 'numeric', month: 'short' })
 
+// Amaran kata laluan (dikongsi oleh HandleInertiaRequests): dijana sistem / hampir tamat
+const kataLaluan = computed(() => usePage().props.kataLaluan)
+// Butang X: sembunyikan kad untuk sesi browser ini (muncul semula bila log masuk / buka browser baharu)
+const kunciTutupAmaran = () => `amaran-kata-laluan-kad:${kataLaluan.value?.tamat ?? ''}`
+const amaranDitutup = ref((() => {
+    try { return sessionStorage.getItem(kunciTutupAmaran()) === '1' } catch { return false }
+})())
+const tutupAmaran = () => {
+    amaranDitutup.value = true
+    try { sessionStorage.setItem(kunciTutupAmaran(), '1') } catch { /* storan disekat: tutup untuk paparan ini sahaja */ }
+}
+
+// Modal amaran: dibuka selepas SETIAP log masuk selagi kata laluan belum ditukar
+const modalAmaran = ref(false)
+onMounted(() => {
+    if (!kataLaluan.value?.popup) return
+    amaranDitutup.value = false // log masuk baharu: kad dipapar semula
+    try { sessionStorage.removeItem(kunciTutupAmaran()) } catch { /* abaikan */ }
+    modalAmaran.value = true
+})
+const amaranKataLaluan = computed(() => {
+    const k = kataLaluan.value
+    if (!k || amaranDitutup.value) return null
+    return {
+        tajuk: k.dijana ? 'Tukar kata laluan anda' : 'Kata laluan hampir tamat',
+        sub: k.dijana
+            ? `Kata laluan dari e-mel sah hingga ${k.tamat}`
+            : `Tamat pada ${k.tamat}`,
+        baki: Math.max(k.baki, 0),
+    }
+})
+
 const lokasi = (j) => [j.bahagian?.kod_bahagian, j.aras ? `Aras ${j.aras}` : null].filter(Boolean).join(' · ') || '-'
 
 // Kandungan kad Tugas Hari Ini ikut keadaan
@@ -252,6 +284,43 @@ const kadTugas = computed(() => {
                     </p>
                 </article>
             </section>
+
+            <!-- AMARAN KATA LALUAN: gaya sama dengan kad lain (pil kaca, nombor besar, ikon pudar) -->
+            <a v-if="amaranKataLaluan" href="/profile" role="alert"
+                class="relative flex items-center gap-4 overflow-hidden rounded-3xl bg-gradient-to-br from-[#be123c] via-[#e11d48] to-[#fb7185] p-4 text-white shadow-lg shadow-rose-300 active:scale-[0.98] transition">
+                <!-- Mangga pudar sebagai corak latar -->
+                <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+                    class="pointer-events-none absolute -right-4 -bottom-6 w-[120px] text-white/15">
+                    <rect x="4" y="11" width="16" height="10" rx="2" />
+                    <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                </svg>
+
+                <!-- Tutup kad (tidak membuka pautan) -->
+                <button type="button" @click.prevent.stop="tutupAmaran" aria-label="Tutup amaran"
+                    class="absolute right-2.5 top-2.5 z-10 flex h-7 w-7 items-center justify-center rounded-full bg-white/20 ring-1 ring-white/40 backdrop-blur-md active:scale-90 transition">
+                    <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
+                        <path d="M6 6l12 12M18 6L6 18" />
+                    </svg>
+                </button>
+
+                <div class="relative min-w-0 flex-1">
+                    <span
+                        class="inline-flex items-center gap-1.5 rounded-full bg-white/25 px-2.5 py-1 text-[11px] font-semibold ring-1 ring-white/40 backdrop-blur-md">
+                        <font-awesome-icon icon="triangle-exclamation" class="text-[12px]" /> Keselamatan akaun
+                    </span>
+                    <p class="mt-2 text-[17px] font-semibold leading-tight">{{ amaranKataLaluan.tajuk }}</p>
+                    <p class="mt-0.5 text-[12px] text-white/85">{{ amaranKataLaluan.sub }}</p>
+                    <span class="mt-2 flex items-center gap-1 text-[13px] font-semibold">
+                        Tukar sekarang <font-awesome-icon icon="arrow-right" class="text-[11px]" />
+                    </span>
+                </div>
+
+                <div class="relative shrink-0 pt-6 text-right">
+                    <span class="block text-[40px] font-bold leading-none tracking-[-0.04em] tabular-nums">{{
+                        amaranKataLaluan.baki }}</span>
+                    <span class="text-[12px] text-white/85">hari lagi</span>
+                </div>
+            </a>
 
             <!-- BENTO: kiri = status laporan tertunggak, kanan = Jadual & Laporan -->
             <div class="grid grid-cols-2 gap-3">
@@ -388,7 +457,7 @@ const kadTugas = computed(() => {
                             <span class="min-w-0 flex-1">
                                 <span class="flex items-baseline gap-1.5">
                                     <span class="text-[18px] font-bold leading-none tabular-nums">{{ peratus(j)
-                                    }}%</span>
+                                        }}%</span>
                                     <span class="truncate text-[13px] text-[#5a6a85]">{{ statusLaporan(j).baki }}</span>
                                 </span>
                                 <!-- Bar diisi ikut langkah pengesahan -->
@@ -436,9 +505,9 @@ const kadTugas = computed(() => {
                     </span>
                     <span class="min-w-0">
                         <span class="block text-[14px] font-semibold">Laporan dihantar · {{ peratus(hariDipilih.jadual)
-                            }}%</span>
+                        }}%</span>
                         <span class="block text-[12px] text-[#5a6a85]">{{ statusLaporan(hariDipilih.jadual).baki
-                            }}</span>
+                        }}</span>
                     </span>
                 </div>
                 <a v-else-if="hariDipilih.tarikh <= hariIni"
@@ -454,6 +523,40 @@ const kadTugas = computed(() => {
                 <img :src="IKON_TERTUNGGAK" alt="" aria-hidden="true" class="w-20 opacity-90">
                 <p class="mt-3 text-[15px] font-semibold">Tiada tugas</p>
                 <p class="mt-1 text-[13px] text-[#5a6a85]">Anda tidak dijadualkan bertugas pada tarikh ini.</p>
+            </div>
+        </BottomSheet>
+
+        <!-- Modal amaran kata laluan: setiap kali log masuk selagi belum ditukar -->
+        <BottomSheet :buka="modalAmaran && !!kataLaluan" tajuk="Keselamatan akaun" @tutup="modalAmaran = false">
+            <div v-if="kataLaluan" class="pb-2">
+                <div
+                    class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#be123c] via-[#e11d48] to-[#fb7185] p-5 text-white">
+                    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+                        class="pointer-events-none absolute -right-4 -bottom-6 w-[110px] text-white/15">
+                        <rect x="4" y="11" width="16" height="10" rx="2" />
+                        <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                    </svg>
+                    <p class="relative text-[17px] font-semibold leading-tight">
+                        {{ kataLaluan.dijana ? 'Tukar kata laluan anda' : 'Kata laluan hampir tamat' }}
+                    </p>
+                    <p class="relative mt-3 flex items-baseline gap-2">
+                        <span class="text-[40px] font-bold leading-none tracking-[-0.04em] tabular-nums">{{ Math.max(kataLaluan.baki, 0) }}</span>
+                        <span class="text-[13px] text-white/85">hari lagi · tamat {{ kataLaluan.tamat }}</span>
+                    </p>
+                </div>
+                <p class="mt-4 text-[14px] leading-relaxed text-[#5a6a85]">
+                    {{ kataLaluan.dijana
+                        ? 'Anda log masuk menggunakan kata laluan dari e-mel. Sila tukar kepada kata laluan anda sendiri sebelum tarikh tamat.'
+                        : 'Kata laluan anda akan tamat tidak lama lagi. Sila tukar sebelum tarikh tamat.' }}
+                </p>
+                <a href="/profile"
+                    class="mt-5 flex h-12 items-center justify-center rounded-2xl bg-[#e11d48] text-[15px] font-semibold text-white active:scale-[0.98] transition">
+                    Tukar kata laluan
+                </a>
+                <button type="button" @click="modalAmaran = false"
+                    class="mt-2 flex h-12 w-full items-center justify-center rounded-2xl text-[15px] font-semibold text-[#5a6a85] active:scale-[0.98] transition">
+                    Ingatkan kemudian
+                </button>
             </div>
         </BottomSheet>
 

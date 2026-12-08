@@ -7,20 +7,28 @@ use App\Http\Controllers\Auth\EmailVerificationPromptController;
 use App\Http\Controllers\Auth\NewPasswordController;
 use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\Auth\PasswordResetLinkController;
+use App\Http\Controllers\Auth\PengaktifanController;
 use App\Http\Controllers\Auth\RegisteredUserController;
 use App\Http\Controllers\Auth\VerifyEmailController;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware('guest')->group(function () {
-    Route::get('register', [RegisteredUserController::class, 'create'])
-        ->name('register');
+// Di luar 'guest': jika browser masih log masuk akaun lain, sesi lama ditamatkan
+// dahulu (AuthenticatedSessionController@store), bukan dihalakan ke dashboard akaun lama.
+Route::post('login', [AuthenticatedSessionController::class, 'store']);
 
-    Route::post('register', [RegisteredUserController::class, 'store']);
+// Semak status akaun semasa menaip No. KP, aktifkan akaun (kata laluan dijana ke e-mel),
+// dan lupa kata laluan (pautan e-mel bertandatangan, sekali guna)
+Route::post('akaun/semak', [PengaktifanController::class, 'semak'])->middleware('throttle:30,1')->name('akaun.semak');
+Route::post('akaun/aktif', [PengaktifanController::class, 'minta'])->name('akaun.aktif');
+Route::get('akaun/tetapkan/{user}', [PengaktifanController::class, 'borang'])->name('akaun.tetapkan');
+Route::post('akaun/tetapkan/{user}', [PengaktifanController::class, 'simpan'])->name('akaun.tetapkan.simpan');
+
+Route::middleware('guest')->group(function () {
+    // Pendaftaran awam ditutup: akaun dicipta automatik daripada rekod pegawai
+    // semasa pengaktifan (pautan e-mel), atau oleh Superadmin / Lantikan.
 
     Route::get('login', [AuthenticatedSessionController::class, 'create'])
         ->name('login');
-
-    Route::post('login', [AuthenticatedSessionController::class, 'store']);
 
     Route::get('forgot-password', [PasswordResetLinkController::class, 'create'])
         ->name('password.request');

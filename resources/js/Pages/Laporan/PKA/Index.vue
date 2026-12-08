@@ -19,8 +19,8 @@ const sahkan = (id) => tindakanForm(id).patch(`/pka/laporan/${id}/selesai`, { pr
 </script>
 
 <template>
-    <AppLayout title="Senarai Laporan">
-        <div class="flex justify-end">
+    <AppLayout title="Senarai Laporan " class="font-['Poppins'] ">
+        <div class="flex justify-end font-['Poppins']">
             <Link href="/pka/jadual"
                 class="inline-flex px-5 py-2.5 bg-purple-900 text-white text-sm font-medium rounded-full hover:bg-purple-800 shadow-md">
                 + Tambah Laporan
@@ -48,7 +48,8 @@ const sahkan = (id) => tindakanForm(id).patch(`/pka/laporan/${id}/selesai`, { pr
 
                             <td class="p-3 text-center align-top border-l border-gray-100">
                                 <!-- FASA 1 -->
-                                <button v-if="['dalam_proses', 'menunggu_pka'].includes(l.status_pengesahan)" @click="hantarPpkj(l.id)"
+                                <button v-if="['dalam_proses', 'menunggu_pka'].includes(l.status_pengesahan)"
+                                    @click="hantarPpkj(l.id)"
                                     class="px-3 py-1.5 text-xs font-medium text-white bg-purple-900 rounded-lg hover:bg-purple-800 shadow-sm">
                                     Hantar ke PPKJ
                                 </button>
@@ -61,7 +62,8 @@ const sahkan = (id) => tindakanForm(id).patch(`/pka/laporan/${id}/selesai`, { pr
 
                                 <!-- FASA 3 -->
                                 <template v-else-if="l.status_pengesahan === 'disahkan'">
-                                    <div class="text-left bg-blue-50/50 p-3 rounded-lg border border-blue-100 mb-2 text-xs">
+                                    <div
+                                        class="text-left bg-blue-50/50 p-3 rounded-lg border border-blue-100 mb-2 text-xs">
                                         <span class="font-bold text-blue-900">Ulasan PPKJ:</span>
                                         <p class="italic text-gray-700 mt-1">"{{ l.ulasan_ppkj }}"</p>
                                     </div>
@@ -80,15 +82,23 @@ const sahkan = (id) => tindakanForm(id).patch(`/pka/laporan/${id}/selesai`, { pr
                                 </template>
 
                                 <!-- FASA 4A -->
-                                <div v-else-if="l.status_pengesahan === 'menunggu_tindakan_user'" class="flex flex-col items-center gap-1.5">
-                                    <span class="px-2.5 py-1 text-xs bg-amber-100 text-amber-800 border border-amber-300 rounded-full font-semibold">⚠️ Belum Bertindak</span>
-                                    <span class="text-[10px] text-gray-500">Menunggu Pegawai Bertugas kemas kini & hantar semula</span>
+                                <div v-else-if="l.status_pengesahan === 'menunggu_tindakan_user'"
+                                    class="flex flex-col items-center gap-1.5">
+                                    <span
+                                        class="px-2.5 py-1 text-xs bg-amber-100 text-amber-800 border border-amber-300 rounded-full font-semibold">⚠️
+                                        Belum Bertindak</span>
+                                    <span class="text-[10px] text-gray-500">Menunggu Pegawai Bertugas kemas kini &
+                                        hantar semula</span>
                                 </div>
 
                                 <!-- FASA 4B -->
-                                <div v-else-if="l.status_pengesahan === 'selesai'" class="flex flex-col items-center gap-1">
-                                    <span class="px-3 py-1 text-xs bg-green-100 text-green-700 rounded-full font-bold border border-green-200">✓ Selesai</span>
-                                    <span class="text-[10px] text-gray-500 font-semibold uppercase">Tindakan PKA: {{ l.status_tindakan_pka }}</span>
+                                <div v-else-if="l.status_pengesahan === 'selesai'"
+                                    class="flex flex-col items-center gap-1">
+                                    <span
+                                        class="px-3 py-1 text-xs bg-green-100 text-green-700 rounded-full font-bold border border-green-200">✓
+                                        Selesai</span>
+                                    <span class="text-[10px] text-gray-500 font-semibold uppercase">Tindakan PKA: {{
+                                        l.status_tindakan_pka }}</span>
                                 </div>
                             </td>
                         </tr>

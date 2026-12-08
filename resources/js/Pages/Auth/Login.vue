@@ -1,6 +1,7 @@
 <script setup>
 import { Head, useForm } from '@inertiajs/vue3'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { nextTick, reactive, ref, watch } from 'vue'
+import axios from 'axios'
 import BrandWaves from './BrandWaves.vue'
 import ParticleWave from './ParticleWave.vue'
 import LoadingLogo from './LoadingLogo.vue'
@@ -10,44 +11,16 @@ const logoUrl = '/asset/logo.PNG'
 
 defineProps({
     status: { type: String, default: null },
+    statusRalat: { type: String, default: null },
 })
 
 const form = useForm({
-    mode: 'pengguna',
     no_ic: '',
     password: '',
     remember: false,
 })
 
-const isPentadbir = computed(() => form.mode === 'pentadbir')
 const showPassword = ref(false)
-
-// ---- Tukar tab: panel bertukar dengan fade + gelongsor, ketinggian kad ikut panel ----
-const panelPengguna = ref(null)
-const panelPentadbir = ref(null)
-const panelHeight = ref(null)
-const panelsReady = ref(false)
-let resizeObserver = null
-
-const measure = () => {
-    const panel = isPentadbir.value ? panelPentadbir.value : panelPengguna.value
-    if (panel) panelHeight.value = panel.offsetHeight
-}
-
-const switchMode = (mode) => {
-    if (form.mode === mode) return
-    form.mode = mode
-    form.password = ''
-    form.clearErrors()
-    showPassword.value = false
-    nextTick(() => {
-        measure()
-        const target = mode === 'pentadbir' ? panelPentadbir.value : panelPengguna.value
-        target?.querySelector('input')?.focus({ preventScroll: true })
-    })
-}
-
-watch(() => form.errors, () => nextTick(measure), { deep: true })
 
 // Loading kekal sehingga halaman seterusnya dimuatkan; hilang jika log masuk gagal
 const loggingIn = ref(false)
@@ -61,18 +34,72 @@ const submit = () => {
     })
 }
 
-onMounted(() => {
-    resizeObserver = new ResizeObserver(measure)
-    if (panelPengguna.value) resizeObserver.observe(panelPengguna.value)
-    if (panelPentadbir.value) resizeObserver.observe(panelPentadbir.value)
-    measure()
-    // Hidupkan animasi ketinggian hanya selepas ukuran pertama, supaya kad tak "membesar" semasa dimuatkan
-    requestAnimationFrame(() => { panelsReady.value = true })
+// ---- Semak status akaun semasa menaip No. KP ----
+const semakan = reactive({ memproses: false, status: '', mesej: '', noIc: '' })
+const inputKataLaluan = ref(null)
+let pemasaSemak = null
+
+const noIcBersih = (v) => (v ?? '').replace(/[^0-9A-Za-z]/g, '')
+
+const semakAkaun = async () => {
+    const noIc = noIcBersih(form.no_ic)
+    if (noIc.length < 3 || noIc === semakan.noIc) return
+    semakan.noIc = noIc
+    semakan.memproses = true
+    semakan.mesej = ''
+    try {
+        const { data } = await axios.post('/akaun/semak', { no_ic: noIc })
+        if (noIc !== noIcBersih(form.no_ic)) return // pengguna sudah menaip No. KP lain
+        semakan.status = data.status
+        semakan.mesej = data.mesej ?? ''
+        if (data.status === 'belum_aktif') bukaPopup('aktifkan')
+        if (data.status === 'aktif') nextTick(() => inputKataLaluan.value?.focus())
+    } catch {
+        semakan.status = ''
+        semakan.noIc = '' // benarkan cuba semula
+    } finally {
+        semakan.memproses = false
+    }
+}
+
+// No. KP 12 digit: semak automatik selepas berhenti menaip; ID lain (cth. "admin") disemak semasa keluar medan
+watch(() => form.no_ic, (v) => {
+    clearTimeout(pemasaSemak)
+    if (noIcBersih(v) !== semakan.noIc) { semakan.status = ''; semakan.mesej = '' }
+    if (noIcBersih(v).length >= 12) pemasaSemak = setTimeout(semakAkaun, 400)
 })
 
-onBeforeUnmount(() => {
-    resizeObserver?.disconnect()
-})
+// ---- Popup: aktifkan akaun / lupa kata laluan ----
+// mod: aktifkan | lupa | dihantar
+const popup = reactive({ buka: false, mod: 'aktifkan', no_ic: '', memproses: false, ralat: '', hasil: null })
+const inputPopup = ref(null)
+
+const bukaPopup = (mod) => {
+    Object.assign(popup, { buka: true, mod, no_ic: noIcBersih(form.no_ic), memproses: false, ralat: '', hasil: null })
+    nextTick(() => inputPopup.value?.focus())
+}
+const tutupPopup = () => {
+    const dihantar = popup.mod === 'dihantar'
+    popup.buka = false
+    if (dihantar) nextTick(() => inputKataLaluan.value?.focus())
+}
+
+const hantarPermintaan = async () => {
+    popup.memproses = true
+    popup.ralat = ''
+    try {
+        const { data } = await axios.post('/akaun/aktif', { no_ic: popup.no_ic })
+        popup.hasil = data
+        popup.mod = 'dihantar'
+        form.no_ic = popup.no_ic
+        semakan.noIc = noIcBersih(popup.no_ic)
+        semakan.status = data.jenis === 'kata_laluan' ? 'menunggu' : 'aktif'
+    } catch (e) {
+        popup.ralat = e.response?.data?.message ?? 'Permintaan gagal. Sila cuba lagi.'
+    } finally {
+        popup.memproses = false
+    }
+}
 </script>
 
 <template>
@@ -147,7 +174,8 @@ onBeforeUnmount(() => {
                     <div class="rounded-[2rem] shadow-[0_30px_80px_-24px_rgba(59,10,122,0.45)]">
                         <div class="rounded-[2rem] bg-white/95 backdrop-blur-xl px-6 py-8 sm:px-12 sm:py-10">
 
-                            <p v-if="status" class="mb-4 text-sm font-medium text-green-700">{{ status }}</p>
+                            <p v-if="status" class="mb-4 rounded-xl bg-green-50 px-4 py-3 text-sm font-medium text-green-700">{{ status }}</p>
+                            <p v-if="statusRalat" class="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700">{{ statusRalat }}</p>
 
                             <!-- <header class="flex flex-col items-center text-center">
                                 <img :src="logoUrl" alt="Jata Negara" class="h-24 sm:h-28 drop-shadow-md">
@@ -163,125 +191,70 @@ onBeforeUnmount(() => {
 
                             </div>
                             <div>
-                                <span
-                                    class="text-sm font-light md:text-md sm:text-sm text-slate-500 slide-in delay-4">Sila
-                                    pilih jenis
-                                    login untuk
-                                    meneruskan
-                                    akses. </span>
+                                <span class="text-sm font-light text-slate-500 slide-in delay-4">Masukkan No. Kad Pengenalan dan kata laluan anda.</span>
 
-                            </div>
-
-                            <!-- Tab: penunjuk ungu menggelongsor antara dua pilihan -->
-                            <div role="tablist" aria-label="Jenis log masuk"
-                                class="relative mt-8 grid grid-cols-2 p-1 rounded-full bg-[#f1eafc]">
-                                <span
-                                    class="tab-indicator absolute top-1 bottom-1 left-1 w-[calc(50%-0.25rem)] rounded-full bg-gradient-to-r from-blue-600 to-violet-800 shadow-lg shadow-purple-900/30"
-                                    :class="{ 'translate-x-full': isPentadbir }" aria-hidden="true"></span>
-
-                                <button type="button" role="tab" :aria-selected="!isPentadbir"
-                                    @click="switchMode('pengguna')"
-                                    class="tab-btn relative z-10 flex items-center justify-center gap-2.5 py-2.5 rounded-full font-semibold"
-                                    :class="isPentadbir ? 'text-[#3b1570] hover:text-[#5b21b6]' : 'text-white'">
-                                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                        stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                                        <circle cx="12" cy="8" r="4" />
-                                        <path d="M4 21a8 8 0 0 1 16 0" />
-                                    </svg>
-                                    Pengguna
-                                </button>
-                                <button type="button" role="tab" :aria-selected="isPentadbir"
-                                    @click="switchMode('pentadbir')"
-                                    class="tab-btn relative z-10 flex items-center justify-center gap-2.5 py-2.5 rounded-full font-semibold"
-                                    :class="isPentadbir ? 'text-white' : 'text-[#3b1570] hover:text-[#5b21b6]'">
-                                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                        stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                                        <rect x="4" y="2" width="16" height="20" rx="1" />
-                                        <path
-                                            d="M9 22v-4h6v4M8 6h.01M12 6h.01M16 6h.01M8 10h.01M12 10h.01M16 10h.01M8 14h.01M12 14h.01M16 14h.01" />
-                                    </svg>
-                                    Pentadbir
-                                </button>
                             </div>
 
                             <form @submit.prevent="submit" class="mt-7">
-                                <!-- Kedua-dua panel disusun bertindih; bekas ikut tinggi panel aktif -->
-                                <div class="panels relative -mx-2 px-2 overflow-hidden"
-                                    :class="{ 'panels-ready': panelsReady }"
-                                    :style="panelHeight ? { height: panelHeight + 'px' } : null">
-
-                                    <!-- Panel Pengguna -->
-                                    <div ref="panelPengguna" class="panel absolute inset-x-2 top-0 pb-1"
-                                        :class="isPentadbir ? 'panel-off-left' : 'panel-on'" :inert="isPentadbir">
-                                        <label for="no_ic_pengguna"
-                                            class="block text-[15px] font-bold text-[#2a0a5e]">No Kad Pengenalan</label>
-                                        <div class="relative mt-2">
-                                            <svg class="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-[#4a2a7a]"
-                                                viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                                                stroke-linecap="round" stroke-linejoin="round">
-                                                <circle cx="12" cy="8" r="4" />
-                                                <path d="M4 21a8 8 0 0 1 16 0" />
-                                            </svg>
-                                            <input id="no_ic_pengguna" v-model="form.no_ic" type="text" maxlength="14"
-                                                inputmode="numeric" autocomplete="username" required autofocus
-                                                placeholder="Contoh: 900101101234" class="field pl-12 pr-4">
-                                        </div>
-                                        <p v-if="!isPentadbir && form.errors.no_ic" class="mt-2 text-sm text-red-600">{{
-                                            form.errors.no_ic }}</p>
-                                    </div>
-
-                                    <!-- Panel Pentadbir -->
-                                    <div ref="panelPentadbir" class="panel absolute inset-x-2 top-0 pb-1"
-                                        :class="isPentadbir ? 'panel-on' : 'panel-off-right'" :inert="!isPentadbir">
-                                        <label for="no_ic_pentadbir"
-                                            class="block text-[15px] font-bold text-[#2a0a5e]">No Kad Pengenalan</label>
-                                        <div class="relative mt-2">
-                                            <svg class="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-[#4a2a7a]"
-                                                viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                                                stroke-linecap="round" stroke-linejoin="round">
-                                                <circle cx="12" cy="8" r="4" />
-                                                <path d="M4 21a8 8 0 0 1 16 0" />
-                                            </svg>
-                                            <input id="no_ic_pentadbir" v-model="form.no_ic" type="text" maxlength="14"
-                                                inputmode="numeric" autocomplete="username" :required="isPentadbir"
-                                                placeholder="Contoh: 900101101234" class="field pl-12 pr-4">
-                                        </div>
-                                        <p v-if="isPentadbir && form.errors.no_ic" class="mt-2 text-sm text-red-600">{{
-                                            form.errors.no_ic }}</p>
-
-                                        <label for="password"
-                                            class="mt-5 block text-[15px] font-bold text-[#2a0a5e]">Kata Laluan</label>
-                                        <div class="relative mt-2">
-                                            <svg class="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-[#4a2a7a]"
-                                                viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                                                stroke-linecap="round" stroke-linejoin="round">
-                                                <rect x="4" y="11" width="16" height="10" rx="2" />
-                                                <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-                                            </svg>
-                                            <input id="password" v-model="form.password"
-                                                :type="showPassword ? 'text' : 'password'"
-                                                autocomplete="current-password" :required="isPentadbir"
-                                                placeholder="Kata laluan" class="field pl-12 pr-12">
-                                            <button type="button" @click="showPassword = !showPassword"
-                                                class="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-md text-[#4a2a7a]/70 hover:text-[#2a0a5e] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5b21b6]"
-                                                :aria-label="showPassword ? 'Sembunyikan kata laluan' : 'Tunjukkan kata laluan'">
-                                                <svg v-if="!showPassword" class="w-5 h-5" viewBox="0 0 24 24"
-                                                    fill="none" stroke="currentColor" stroke-width="1.8">
-                                                    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
-                                                    <circle cx="12" cy="12" r="3" />
-                                                </svg>
-                                                <svg v-else class="w-5 h-5" viewBox="0 0 24 24" fill="none"
-                                                    stroke="currentColor" stroke-width="1.8">
-                                                    <path
-                                                        d="M3 3l18 18M10.6 10.6a3 3 0 0 0 4.2 4.2M9.9 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6A17 17 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6" />
-                                                </svg>
-                                            </button>
-                                        </div>
-                                        <!-- <p v-if="form.errors.password" class="mt-2 text-sm text-red-600">{{
-                                            form.errors.password }}</p>
-                                        <p class="mt-3 text-sm text-[#4a2a7a]">Untuk PKA dan Superadmin sahaja.</p> -->
-                                    </div>
+                                <label for="no_ic" class="block text-[15px] font-bold text-[#2a0a5e]">No Kad Pengenalan</label>
+                                <div class="relative mt-2">
+                                    <svg class="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-[#4a2a7a]"
+                                        viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                        stroke-linecap="round" stroke-linejoin="round">
+                                        <circle cx="12" cy="8" r="4" />
+                                        <path d="M4 21a8 8 0 0 1 16 0" />
+                                    </svg>
+                                    <input id="no_ic" v-model="form.no_ic" type="text" maxlength="14"
+                                        inputmode="numeric" autocomplete="username" required autofocus
+                                        @blur="semakAkaun"
+                                        placeholder="Contoh: 900101101234" class="field pl-12 pr-12">
+                                    <!-- Status semakan akaun -->
+                                    <span class="absolute right-4 top-1/2 -translate-y-1/2" aria-live="polite">
+                                        <svg v-if="semakan.memproses" class="w-5 h-5 animate-spin text-[#5b21b6]" viewBox="0 0 24 24" fill="none" aria-label="Menyemak akaun">
+                                            <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity=".25" stroke-width="3" />
+                                            <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
+                                        </svg>
+                                        <svg v-else-if="semakan.status === 'aktif' || semakan.status === 'menunggu'" class="w-5 h-5 text-green-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-label="Akaun dijumpai">
+                                            <path d="M5 13l4 4L19 7" stroke-linecap="round" stroke-linejoin="round" />
+                                        </svg>
+                                    </span>
                                 </div>
+                                <p v-if="form.errors.no_ic" class="mt-2 text-sm text-red-600">{{ form.errors.no_ic }}</p>
+                                <p v-else-if="semakan.mesej" class="mt-2 text-sm text-red-600">{{ semakan.mesej }}</p>
+                                <p v-else-if="semakan.status === 'menunggu'" class="mt-2 text-sm text-slate-600">
+                                    Kata laluan telah dihantar ke e-mel anda.
+                                    <button type="button" @click="bukaPopup('aktifkan')" class="font-semibold text-[#5b21b6] hover:underline">Hantar semula</button>
+                                </p>
+                                <p v-else-if="semakan.status === 'belum_aktif' && !popup.buka" class="mt-2 text-sm text-slate-600">
+                                    Akaun belum diaktifkan.
+                                    <button type="button" @click="bukaPopup('aktifkan')" class="font-semibold text-[#5b21b6] hover:underline">Aktifkan sekarang</button>
+                                </p>
+
+                                <label for="password" class="mt-5 block text-[15px] font-bold text-[#2a0a5e]">Kata Laluan</label>
+                                <div class="relative mt-2">
+                                    <svg class="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-[#4a2a7a]"
+                                        viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                        stroke-linecap="round" stroke-linejoin="round">
+                                        <rect x="4" y="11" width="16" height="10" rx="2" />
+                                        <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                                    </svg>
+                                    <input id="password" ref="inputKataLaluan" v-model="form.password"
+                                        :type="showPassword ? 'text' : 'password'"
+                                        autocomplete="current-password" required
+                                        placeholder="Kata laluan" class="field pl-12 pr-12">
+                                    <button type="button" @click="showPassword = !showPassword"
+                                        class="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-md text-[#4a2a7a]/70 hover:text-[#2a0a5e] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5b21b6]"
+                                        :aria-label="showPassword ? 'Sembunyikan kata laluan' : 'Tunjukkan kata laluan'">
+                                        <svg v-if="!showPassword" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                                            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+                                            <circle cx="12" cy="12" r="3" />
+                                        </svg>
+                                        <svg v-else class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                                            <path d="M3 3l18 18M10.6 10.6a3 3 0 0 0 4.2 4.2M9.9 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6A17 17 0 0 0 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6" />
+                                        </svg>
+                                    </button>
+                                </div>
+                                <p v-if="form.errors.password" class="mt-2 text-sm text-red-600">{{ form.errors.password }}</p>
 
                                 <label class="mt-5 inline-flex items-center gap-2.5 cursor-pointer select-none">
                                     <input v-model="form.remember" type="checkbox"
@@ -306,6 +279,13 @@ onBeforeUnmount(() => {
                                     </svg>
                                     Log Masuk
                                 </button>
+
+                                <p class="mt-5 text-center text-sm text-slate-600">
+                                    <button type="button" @click="bukaPopup('lupa')"
+                                        class="font-semibold text-[#5b21b6] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#5b21b6] rounded">
+                                        Lupa kata laluan?
+                                    </button>
+                                </p>
                             </form>
                         </div>
                     </div>
@@ -316,6 +296,65 @@ onBeforeUnmount(() => {
                 </section>
             </div>
         </main>
+
+        <!-- Popup aktifkan akaun / lupa kata laluan -->
+        <div v-if="popup.buka" class="fixed inset-0 z-50 flex items-center justify-center px-4" role="dialog" aria-modal="true" aria-labelledby="tajuk-popup">
+            <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" @click="tutupPopup"></div>
+            <div class="relative w-full max-w-md rounded-3xl bg-white p-6 sm:p-8 shadow-2xl">
+                <button type="button" @click="tutupPopup" class="absolute right-4 top-4 p-1 text-slate-400 hover:text-slate-700" aria-label="Tutup">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                </button>
+
+                <!-- Hasil: kata laluan / pautan sudah dihantar -->
+                <div v-if="popup.mod === 'dihantar'" class="flex flex-col items-center text-center">
+                    <span class="flex h-14 w-14 items-center justify-center rounded-full bg-green-100 text-green-600">
+                        <svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16v12H4z" /><path d="M4 7l8 6 8-6" /></svg>
+                    </span>
+                    <h3 id="tajuk-popup" class="mt-4 text-xl font-bold text-[#2a0a5e]">Semak e-mel anda</h3>
+                    <p v-if="popup.hasil?.jenis === 'kata_laluan'" class="mt-2 text-sm text-slate-600">
+                        Kata laluan telah dihantar ke <strong class="text-slate-900">{{ popup.hasil.emel }}</strong>.
+                        Salin kata laluan itu dan tampal di ruang <strong>Kata Laluan</strong> untuk log masuk.
+                    </p>
+                    <p v-else class="mt-2 text-sm text-slate-600">
+                        Pautan untuk menetapkan kata laluan baharu telah dihantar ke <strong class="text-slate-900">{{ popup.hasil?.emel }}</strong>
+                        (sah {{ popup.hasil?.minit }} minit). Kata laluan semasa anda masih boleh digunakan.
+                    </p>
+                    <p v-if="popup.hasil?.jenis === 'kata_laluan'" class="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-xs text-amber-800">
+                        Kata laluan ini sah {{ popup.hasil.hari }} hari. Sila tukar kepada kata laluan anda sendiri di halaman Profil selepas log masuk.
+                    </p>
+                    <p class="mt-3 text-xs text-slate-500">E-mel mungkin mengambil masa seminit. Semak juga folder spam.</p>
+                    <button type="button" @click="tutupPopup"
+                        class="mt-6 w-full py-3 rounded-full bg-gradient-to-r from-blue-600 to-violet-800 text-white font-bold hover:brightness-110">
+                        Kembali ke log masuk
+                    </button>
+                </div>
+
+                <!-- Aktifkan / lupa kata laluan -->
+                <template v-else>
+                    <h3 id="tajuk-popup" class="text-xl font-bold text-[#2a0a5e]">
+                        {{ popup.mod === 'aktifkan' ? 'Sila aktifkan akaun anda' : 'Lupa kata laluan' }}
+                    </h3>
+                    <p class="mt-2 text-sm text-slate-600">
+                        <template v-if="popup.mod === 'aktifkan'">Akaun anda belum diaktifkan. Kata laluan akan dijana dan dihantar ke e-mel rasmi anda.</template>
+                        <template v-else>Masukkan No. Kad Pengenalan. Pautan untuk menetapkan kata laluan baharu akan dihantar ke e-mel rasmi anda.</template>
+                    </p>
+                    <form @submit.prevent="hantarPermintaan" class="mt-5">
+                        <label for="no_ic_popup" class="block text-sm font-bold text-[#2a0a5e]">No Kad Pengenalan</label>
+                        <input id="no_ic_popup" ref="inputPopup" v-model="popup.no_ic" type="text" maxlength="14" inputmode="numeric"
+                            required placeholder="Contoh: 900101101234" class="field mt-2 px-4">
+                        <p v-if="popup.ralat" class="mt-2 text-sm text-red-600">{{ popup.ralat }}</p>
+                        <button type="submit" :disabled="popup.memproses"
+                            class="mt-5 w-full flex items-center justify-center gap-2 py-3 rounded-full bg-gradient-to-r from-blue-600 to-violet-800 text-white font-bold hover:brightness-110 disabled:opacity-70 disabled:cursor-wait">
+                            <svg v-if="popup.memproses" class="w-5 h-5 animate-spin" viewBox="0 0 24 24" fill="none">
+                                <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity=".3" stroke-width="3" />
+                                <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
+                            </svg>
+                            {{ popup.memproses ? 'Menghantar...' : (popup.mod === 'aktifkan' ? 'Aktifkan & hantar kata laluan' : 'Hantar pautan ke e-mel') }}
+                        </button>
+                    </form>
+                </template>
+            </div>
+        </div>
     </div>
 </template>
 

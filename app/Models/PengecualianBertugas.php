@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\Diaudit;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -9,7 +10,16 @@ use Illuminate\Database\Eloquent\Model;
  */
 class PengecualianBertugas extends Model
 {
+    use Diaudit;
+
+    protected string $modulAudit = 'pengecualian';
+
     protected $table = 'pengecualian_bertugas';
+
+    public function labelAudit(): string
+    {
+        return (string) $this->nama;
+    }
 
     protected $fillable = ['nokp', 'nama', 'dikecualikan_oleh'];
 

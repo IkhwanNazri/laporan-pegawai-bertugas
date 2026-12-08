@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Jadual;
+use App\Models\LogAudit;
 use App\Models\User;
 use App\Models\Bahagian;
 use App\Models\Pegawai;
@@ -282,7 +283,8 @@ public function reminder($id)
             return back()->with('error', 'Sila pilih jadual terlebih dahulu.');
         }
 
-        Jadual::whereIn('id', $ids)->delete();
+        // Padam satu per satu supaya setiap jadual direkod dalam log audit
+        Jadual::with('pegawai')->whereIn('id', $ids)->get()->each->delete();
 
         return back()->with(
             'success',
@@ -393,6 +395,7 @@ public function reminder($id)
 
         if (! $email) {
             $jadual->update(['emel_status' => 'tiada_emel', 'emel_dihantar_ke' => null]);
+            LogAudit::rekod('hantar_emel', 'jadual', 'E-mel jadual tidak dihantar: ' . ($jadual->pegawai?->name ?? 'pegawai') . ' tiada e-mel.', $jadual, nilaiBaru: ['status' => 'tiada_emel']);
 
             return 'tiada_emel';
         }
@@ -402,6 +405,7 @@ public function reminder($id)
         } catch (\Throwable $e) {
             report($e);
             $jadual->update(['emel_status' => 'gagal', 'emel_dihantar_ke' => $email]);
+            LogAudit::rekod('hantar_emel', 'jadual', 'E-mel jadual gagal dihantar kepada ' . ($jadual->pegawai?->name ?? $email) . '.', $jadual, nilaiBaru: ['status' => 'gagal', 'kepada' => $email]);
 
             return 'gagal';
         }
@@ -412,6 +416,7 @@ public function reminder($id)
             'emel_dihantar_pada' => now(),
             'emel_bilangan' => $jadual->emel_bilangan + 1,
         ]);
+        LogAudit::rekod('hantar_emel', 'jadual', 'E-mel jadual dihantar kepada ' . ($jadual->pegawai?->name ?? $email) . '.', $jadual, nilaiBaru: ['status' => 'dihantar', 'kepada' => $email]);
 
         return 'dihantar';
     }

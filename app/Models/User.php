@@ -8,12 +8,20 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use App\Models\Concerns\Diaudit;
 
 
 class User extends Authenticatable
 {
     /** @use HasFactory<\Database\Factories\UserFactory> */
-    use HasFactory, Notifiable ;
+    use HasFactory, Notifiable, Diaudit;
+
+    protected string $modulAudit = 'pengguna';
+
+    public function labelAudit(): string
+    {
+        return (string) $this->name;
+    }
 
     /**
      * The attributes that are mass assignable.
@@ -25,8 +33,22 @@ class User extends Authenticatable
         'no_ic',
         'password',
         'bahagian_id',
-        'role'
+        'role',
+        'diaktifkan_pada',
+        'kata_laluan_ditukar_pada',
+        'kata_laluan_tamat_pada',
+        'kata_laluan_dijana',
+        'wajib_tukar_kata_laluan',
     ];
+
+    /** Kata laluan pilihan pengguna perlu ditukar selepas tempoh ini (hari) */
+    public const TEMPOH_KATA_LALUAN_HARI = 90;
+
+    /** Kata laluan dijana sistem (e-mel pengaktifan) mesti ditukar dalam tempoh ini (hari) */
+    public const TEMPOH_KATA_LALUAN_DIJANA_HARI = 30;
+
+    /** Amaran dipaparkan bermula sekian hari sebelum kata laluan tamat */
+    public const AMARAN_KATA_LALUAN_HARI = 7;
 
     /**
      * The attributes that should be hidden for serialization.
@@ -48,7 +70,91 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'diaktifkan_pada' => 'datetime',
+            'kata_laluan_ditukar_pada' => 'datetime',
+            'kata_laluan_tamat_pada' => 'datetime',
+            'kata_laluan_dijana' => 'boolean',
+            'wajib_tukar_kata_laluan' => 'boolean',
         ];
+    }
+
+    // ---------------- Pengaktifan & kata laluan ----------------
+
+    /** Sudah log masuk sekurang-kurangnya sekali dengan kata laluan sah */
+    public function sudahAktif(): bool
+    {
+        return $this->diaktifkan_pada !== null;
+    }
+
+    /** Sudah ada kata laluan yang boleh digunakan (dijana & dihantar, atau ditetapkan) */
+    public function adaKataLaluan(): bool
+    {
+        return $this->diaktifkan_pada !== null || $this->kata_laluan_tamat_pada !== null;
+    }
+
+    /** Baki hari sebelum kata laluan tamat (negatif = sudah tamat) */
+    public function bakiHariKataLaluan(): int
+    {
+        $tamat = $this->kata_laluan_tamat_pada
+            ?? ($this->kata_laluan_ditukar_pada ?? $this->diaktifkan_pada ?? now())->copy()->addDays(self::TEMPOH_KATA_LALUAN_HARI);
+
+        return (int) floor(now()->diffInDays($tamat, false));
+    }
+
+    /**
+     * Jana kata laluan rawak untuk dihantar ke e-mel (pengaktifan / lupa kata laluan).
+     * Sah 30 hari; pengguna diminta menukar kepada kata laluan sendiri.
+     */
+    public function janaKataLaluan(): string
+    {
+        // Tanpa aksara mengelirukan (0/O, 1/l/I) supaya mudah disalin
+        $abjad = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+        do {
+            $kataLaluan = collect(range(1, 10))->map(fn () => $abjad[random_int(0, strlen($abjad) - 1)])->implode('');
+        } while (! preg_match('/[A-Za-z]/', $kataLaluan) || ! preg_match('/\d/', $kataLaluan));
+
+        $this->forceFill([
+            'password' => $kataLaluan,
+            'kata_laluan_ditukar_pada' => now(),
+            'kata_laluan_tamat_pada' => now()->addDays(self::TEMPOH_KATA_LALUAN_DIJANA_HARI),
+            'kata_laluan_dijana' => true,
+            'wajib_tukar_kata_laluan' => false,
+        ])->save();
+
+        return $kataLaluan;
+    }
+
+    /** Mesti tukar sebelum boleh guna sistem: kata laluan sementara atau sudah tamat tempoh */
+    public function mestiTukarKataLaluan(): bool
+    {
+        return $this->wajib_tukar_kata_laluan || $this->bakiHariKataLaluan() < 0;
+    }
+
+    /** Simpan kata laluan baharu yang dipilih sendiri oleh pengguna */
+    public function tetapkanKataLaluan(string $kataLaluan, bool $sementara = false): void
+    {
+        $this->forceFill([
+            'password' => $kataLaluan,
+            'diaktifkan_pada' => $this->diaktifkan_pada ?? now(),
+            'kata_laluan_ditukar_pada' => now(),
+            'kata_laluan_tamat_pada' => now()->addDays(self::TEMPOH_KATA_LALUAN_HARI),
+            'kata_laluan_dijana' => false,
+            'wajib_tukar_kata_laluan' => $sementara,
+        ])->save();
+    }
+
+    /** Cap jari kata laluan semasa: pautan pengaktifan jadi tidak sah selepas kata laluan berubah */
+    public function capKataLaluan(): string
+    {
+        return substr(hash_hmac('sha256', (string) $this->password, (string) config('app.key')), 0, 20);
+    }
+
+    /** E-mel disorok untuk paparan: ikhwan@x.gov.my -> ik****@x.gov.my */
+    public static function sorokEmel(string $emel): string
+    {
+        [$nama, $domain] = array_pad(explode('@', $emel, 2), 2, '');
+
+        return mb_substr($nama, 0, 2) . str_repeat('*', max(mb_strlen($nama) - 2, 3)) . '@' . $domain;
     }
     public function bahagian()
     {

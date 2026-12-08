@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Auth;
 
+use App\Models\LogAudit;
 use App\Models\Pegawai;
 use App\Models\User;
 use Illuminate\Auth\Events\Lockout;
@@ -15,9 +16,6 @@ use Illuminate\Validation\ValidationException;
 
 class LoginRequest extends FormRequest
 {
-    /** Role yang dibenarkan log masuk melalui tab Pentadbir. */
-    public const PENTADBIR_ROLES = ['superadmin', 'admin', 'pegawai_keselamatan_aras'];
-
     public function authorize(): bool
     {
         return true;
@@ -30,8 +28,7 @@ class LoginRequest extends FormRequest
     {
         return [
             'no_ic' => ['required', 'string', 'max:20'],
-            'mode' => ['nullable', 'in:pengguna,pentadbir'],
-            'password' => ['required_if:mode,pentadbir', 'nullable', 'string'],
+            'password' => ['required', 'string'],
         ];
     }
 
@@ -39,15 +36,13 @@ class LoginRequest extends FormRequest
     {
         return [
             'no_ic.required' => 'Sila masukkan No. Kad Pengenalan.',
-            'password.required_if' => 'Sila masukkan kata laluan.',
+            'password.required' => 'Sila masukkan kata laluan.',
         ];
     }
 
     /**
-     * Log masuk guna No. KP sahaja.
-     * 1. Cari dalam jadual pegawais sistem.
-     * 2. Jika belum ada dalam users sistem ini, cipta secara automatik.
-     * 3. Akaun sedia ada dalam users (cth. superadmin) masih boleh log masuk.
+     * Log masuk No. KP + kata laluan (semua peranan).
+     * Akaun baharu dicipta & diaktifkan melalui pautan e-mel (PengaktifanController).
      *
      * @throws ValidationException
      */
@@ -55,51 +50,26 @@ class LoginRequest extends FormRequest
     {
         $this->ensureIsNotRateLimited();
 
-        if ($this->input('mode') === 'pentadbir') {
-            $this->authenticatePentadbir();
-
-            return;
-        }
-
         $noIc = $this->noIc();
         $pegawai = Pegawai::where('nokp', $noIc)->first();
-
-        if ($pegawai && ! $pegawai->aktif) {
-            $this->fail('Akaun pegawai ini tidak aktif.');
-        }
-
         $user = User::where('no_ic', $noIc)->first();
 
-        // Gred 48 ke atas (bukan SUB) tidak bertugas, jadi tiada akaun baru dicipta.
-        // Yang sudah ada akaun (cth. dilantik PKA) masih boleh log masuk.
-        if (! $user && $pegawai && ! $pegawai->bolehDapatAkaun()) {
-            $this->fail('Pegawai gred 48 ke atas dikecualikan daripada tugas Pegawai Bertugas dan tidak memerlukan akaun. Hubungi PKA bahagian anda jika anda dilantik.');
+        if ($pegawai && ! $pegawai->aktif) {
+            $this->fail('Rekod pegawai ini tidak aktif.');
         }
 
-        // Kali pertama login: cipta akaun dengan role & bahagian ikut data personel.
-        // Selepas itu role tidak diubah lagi, supaya superadmin boleh tukar secara manual.
-        if (! $user && $pegawai) {
-            $user = User::create([
-                'name' => $pegawai->name,
-                'no_ic' => $noIc,
-                'password' => Str::random(40), // tidak digunakan, login tanpa kata laluan
-                'role' => $pegawai->roleSistem(),
-                'bahagian_id' => $pegawai->bahagianSistem()?->id,
-            ]);
+        // Ada dalam rekod pegawai tetapi belum pernah menerima kata laluan
+        if ((! $user && $pegawai) || ($user && ! $user->adaKataLaluan())) {
+            $this->fail('Akaun anda belum diaktifkan. Klik "Aktifkan akaun" untuk menerima kata laluan melalui e-mel.');
         }
 
-        // Akaun lama yang belum ada bahagian: isi dari personel.
-        if ($user && $pegawai && ! $user->bahagian_id) {
-            $user->update(['bahagian_id' => $pegawai->bahagianSistem()?->id]);
+        if (! $user || ! Hash::check((string) $this->input('password'), $user->password)) {
+            $this->fail('No. KP atau kata laluan tidak sah.');
         }
 
-        if (! $user) {
-            $this->fail('No. KP tidak dijumpai dalam rekod pegawai.');
-        }
-
-        // Admin wajib guna kata laluan (tab Pentadbir)
-        if ($user->role === 'admin') {
-            $this->fail('Akaun Admin perlu log masuk melalui tab Pentadbir dengan kata laluan.');
+        // Log masuk pertama dengan kata laluan dari e-mel = akaun aktif
+        if (! $user->sudahAktif()) {
+            User::tanpaAudit(fn () => $user->forceFill(['diaktifkan_pada' => now()])->save());
         }
 
         Auth::login($user, $this->boolean('remember'));
@@ -107,26 +77,10 @@ class LoginRequest extends FormRequest
         RateLimiter::clear($this->throttleKey());
     }
 
-    /**
-     * Log masuk Pentadbir: No. KP + kata laluan, hanya untuk PKA dan superadmin.
-     *
-     * @throws ValidationException
-     */
-    private function authenticatePentadbir(): void
+    /** 900101011234 -> 9001****1234 (log tidak simpan No. KP penuh bagi cubaan gagal) */
+    private static function sorokNoIc(string $noIc): string
     {
-        $user = User::where('no_ic', $this->noIc())->first();
-
-        if (! $user || ! Hash::check((string) $this->input('password'), $user->password)) {
-            $this->fail('No. KP atau kata laluan tidak sah.');
-        }
-
-        if (! in_array($user->role, self::PENTADBIR_ROLES, true)) {
-            $this->fail('Log masuk Pentadbir hanya untuk Superadmin, Admin dan PKA. Sila guna tab Pengguna.');
-        }
-
-        Auth::login($user, $this->boolean('remember'));
-
-        RateLimiter::clear($this->throttleKey());
+        return strlen($noIc) > 8 ? substr($noIc, 0, 4) . str_repeat('*', strlen($noIc) - 8) . substr($noIc, -4) : $noIc;
     }
 
     /**
@@ -143,6 +97,12 @@ class LoginRequest extends FormRequest
     private function fail(string $message): never
     {
         RateLimiter::hit($this->throttleKey());
+
+        $noIc = $this->noIc();
+        $pengguna = User::where('no_ic', $noIc)->first();
+        LogAudit::rekod('log_masuk_gagal', 'auth',
+            'No. KP ' . self::sorokNoIc($noIc) . ': ' . $message,
+            $pengguna, pengguna: $pengguna);
 
         throw ValidationException::withMessages(['no_ic' => $message]);
     }

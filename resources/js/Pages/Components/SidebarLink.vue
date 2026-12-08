@@ -38,7 +38,7 @@ const formId = `sidebar-form-${useId()}`
 const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? ''
 
 const warna = computed(() => {
-    if (props.active) return 'bg-purple-900 text-white shadow-lg'
+    if (props.active) return 'bg-gradient-to-r from-purple-600 to-purple-400 text-white shadow-lg'
     if (props.danger) return 'bg-white/40 text-red-600 hover:text-white hover:shadow-inner hover:shadow-black/90'
     return 'bg-white/40 text-purple-800 hover:text-white hover:shadow-inner hover:shadow-black/90'
 })
@@ -57,8 +57,8 @@ const warna = computed(() => {
             warna,
         ]" class="relative overflow-hidden group flex items-center text-left transition-colors duration-300">
 
-        <span :class="danger ? 'bg-red-600' : 'bg-purple-800'"
-            class="absolute left-0 top-0 h-full w-0 transition-all duration-300 ease-out group-hover:w-full shadow-inner shadow-black/90"></span>
+        <span :class="danger ? 'bg-red-600' : ' bg-gradient-to-r from-blue-600 to-violet-800'"
+            class="absolute left-0 top-0 h-full w-0 transition-all duration-300 ease-out group-hover:w-full shadow-inner shadow-white/60"></span>
 
         <div class="relative z-10 flex items-center w-full" :class="!open && 'flex-col justify-center'">
 

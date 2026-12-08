@@ -4,10 +4,18 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use App\Models\Concerns\Diaudit;
 
 class LaporanBertugas extends Model
 {
-    use HasUuids;
+    use HasUuids, Diaudit;
+
+    protected string $modulAudit = 'laporan';
+
+    public function labelAudit(): string
+    {
+        return (string) $this->kod_laporan;
+    }
 
 
     protected $table = 'laporan_bertugas';

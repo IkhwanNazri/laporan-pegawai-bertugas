@@ -4,10 +4,25 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use App\Models\Concerns\Diaudit;
 
 class Jadual extends Model
 {
-    use HasUuids;
+    use HasUuids, Diaudit;
+
+    protected string $modulAudit = 'jadual';
+
+    /** Status e-mel direkod sebagai tindakan 'hantar_emel' secara berasingan */
+    protected array $abaikanAudit = ['emel_status', 'emel_dihantar_ke', 'emel_dihantar_pada', 'emel_bilangan'];
+
+    public function labelAudit(): string
+    {
+        $tarikh = $this->jenis === 'mingguan' && $this->tarikh_mula
+            ? "{$this->tarikh_mula} hingga {$this->tarikh_tamat}"
+            : (string) $this->tarikh;
+
+        return trim(($this->pegawai?->name ?? '') . " ({$this->jenis}, {$tarikh}, Aras {$this->aras})");
+    }
 
     protected $fillable = [
         'bahagian_id', 'user_id', 'tarikh', 'aras', 'pegawai_ganti_id', 'no_telefon','jenis','tarikh_mula','tarikh_tamat',

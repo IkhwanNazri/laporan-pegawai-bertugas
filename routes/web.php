@@ -12,6 +12,7 @@ use App\Http\Controllers\LaporanPkaController;
 use App\Http\Controllers\Admin\BahagianController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\LantikanController;
+use App\Http\Controllers\Admin\LogAuditController;
 use App\Http\Controllers\JadualUserController;
 use App\Http\Controllers\EmailController;
 use App\Http\Controllers\ppkj\PengesahanController as PpkjPengesahanController;
@@ -26,12 +27,6 @@ Route::get('/', function () {
     return redirect()->route('login');
 });
 
-Route::get('/userDashboard', function () {
-    return Inertia::render('Dashboard/UserDashboard', [
-        'user' => auth()->user(),
-    ]);
-});
-
 Route::get('/dashboard', [\App\Http\Controllers\DashboardController::class, 'index'])
     ->middleware(['auth', 'verified'])->name('dashboard');
 
@@ -40,8 +35,8 @@ Route::middleware('auth')->group(function () {
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
-        Route::resource('jadual', JadualPkaController::class)->except(['index']);
-        Route::post('/notifications/mark-as-read', function () {
+    // Pengurusan jadual hanya untuk PKA: lihat kumpulan /pka di bawah
+    Route::post('/notifications/mark-as-read', function () {
         auth()->user()->unreadNotifications->markAsRead();
         return redirect()->back();
     })->name('notifications.read');
@@ -72,7 +67,6 @@ Route::middleware(['auth', 'role:pegawai_bertugas'])
         // MESTI LETAK RESOURCE DI BAWAH SEKALI
         Route::resource('/laporan', LaporanUserController::class);
 });
-        Route::get('/jadual', [JadualUserController::class, 'index'])->name('jadual.index');
 
 
 // ==========================================
@@ -95,6 +89,11 @@ Route::middleware(['auth', 'role:pegawai_keselamatan_aras'])
         Route::get('/jadual/cetak/pratonton', [JadualCetakController::class, 'pratonton'])->name('jadual.cetak.pratonton');
         Route::get('/jadual/cetak/pdf', [JadualCetakController::class, 'pdf'])->name('jadual.cetak.pdf');
 
+        // Tindakan pukal & peringatan e-mel
+        Route::post('/jadual/{id}/reminder', [JadualPkaController::class, 'reminder'])->name('jadual.reminder');
+        Route::post('/jadual/bulk-delete', [JadualPkaController::class, 'bulkDelete'])->name('jadual.bulk-delete');
+        Route::post('/jadual/bulk-email', [JadualPkaController::class, 'bulkEmail'])->name('jadual.bulk-email');
+
         Route::resource('jadual', JadualPkaController::class)->except(['index']);
 
     //     Route::resource('jadual', JadualPkaController::class)->except(['index']);
@@ -105,7 +104,6 @@ Route::middleware(['auth', 'role:pegawai_keselamatan_aras'])
 
         // view laporan
         Route::get('/laporan', [LaporanPkaController::class, 'index'])->name('laporan.index');
-         Route::get('/jadual/pilihan', [JadualPkaController::class, 'pilihan'])->name('jadual.pilihan');
 
 
         // Pengesahan Laporan PKA
@@ -118,13 +116,6 @@ Route::middleware(['auth', 'role:pegawai_keselamatan_aras'])
         Route::patch('/laporan/{id}/selesai', [LaporanPkaController::class, 'selesaikanLaporan'])->name('laporan.selesai');
 
 });
-Route::post('/pka/jadual/{id}/reminder', [JadualPkaController::class, 'reminder'])
-    ->name('pka.jadual.reminder');
-
-Route::post('/pka/jadual/bulk-delete', [JadualPkaController::class, 'bulkDelete'])
-    ->name('pka.jadual.bulk-delete');
-Route::post('/pka/jadual/bulk-email', [JadualPkaController::class, 'bulkEmail'])
-    ->name('pka.jadual.bulk-email');
 
 
 // ==========================================
@@ -152,8 +143,12 @@ Route::middleware(['auth', 'role:superadmin'])
     ->name('admin.')  // Route akan jadi admin.pengguna.index
     ->group(function () {
 
+        Route::post('/pengguna/{pengguna}/reset-kata-laluan', [UserController::class, 'resetKataLaluan'])->name('pengguna.reset-kata-laluan');
         Route::resource('pengguna', UserController::class);
         Route::resource('bahagian', BahagianController::class);
+
+        // Jejak audit (baca sahaja)
+        Route::get('/log-audit', [LogAuditController::class, 'index'])->name('log-audit.index');
 
 
 });

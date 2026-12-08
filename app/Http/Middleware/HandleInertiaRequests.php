@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\User;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -44,6 +45,28 @@ class HandleInertiaRequests extends Middleware
                     'bahagian' => $p->bahagian?->nama_bahagian,
                 ] : null,
             ],
+            // Amaran kata laluan hampir / sudah tamat tempoh (null = tiada amaran)
+            'kataLaluan' => function () use ($request) {
+                $user = $request->user();
+                if (! $user) {
+                    return null;
+                }
+                $baki = $user->bakiHariKataLaluan();
+
+                // Halaman pertama selepas log masuk: buka modal amaran (sekali bagi setiap log masuk)
+                $popup = (bool) $request->session()->pull('amaran_kata_laluan_popup', false);
+
+                // Kata laluan dijana sistem: sentiasa diingatkan sehingga ditukar
+                return $user->wajib_tukar_kata_laluan || $user->kata_laluan_dijana || $baki <= User::AMARAN_KATA_LALUAN_HARI
+                    ? [
+                        'baki' => $baki,
+                        'tamat' => $user->kata_laluan_tamat_pada?->format('d/m/Y'),
+                        'sementara' => $user->wajib_tukar_kata_laluan,
+                        'dijana' => $user->kata_laluan_dijana,
+                        'popup' => $popup,
+                    ]
+                    : null;
+            },
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),

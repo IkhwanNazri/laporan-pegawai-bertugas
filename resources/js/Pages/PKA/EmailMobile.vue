@@ -61,7 +61,8 @@ const padamDibaca = async () => {
 </script>
 
 <template>
-    <div class="relative isolate mx-auto min-h-[100dvh] w-full max-w-md overflow-x-hidden bg-[#f4f8fe] px-4 pb-36 font-jakarta text-[#0e1e3b] antialiased">
+    <div
+        class="relative isolate mx-auto min-h-[100dvh] w-full max-w-md overflow-x-hidden bg-[#f4f8fe] px-4 pb-36 font-jakarta text-[#0e1e3b] antialiased">
         <header class="flex items-center justify-between gap-3 pt-[max(env(safe-area-inset-top),20px)]">
             <a href="/dashboard" aria-label="Kembali ke dashboard"
                 class="grid size-11 shrink-0 place-items-center rounded-full bg-white text-[#0e1e3b] shadow-[0_4px_12px_rgba(27,58,107,0.08)] active:scale-95">
@@ -73,15 +74,16 @@ const padamDibaca = async () => {
             </button>
         </header>
 
-        <div class="relative mt-5 px-1">
+        <div class="relative mt-5 px-1 ">
             <span aria-hidden="true"
                 class="pointer-events-none absolute -right-2 -top-4 select-none text-[110px] font-extrabold leading-none tracking-[-0.05em] text-[#0e1e3b]/[0.04]">Inbox</span>
             <h1 class="relative text-[44px] font-semibold leading-none tracking-[-0.04em]">Peti masuk</h1>
             <p class="relative mt-2 text-[13px] text-[#5a6a85]">
                 <template v-if="belumDibaca">{{ belumDibaca }} e-mel belum dibaca</template>
                 <template v-else>Semua e-mel telah dibaca</template>
-                <button v-if="belumDibaca" type="button" @click="tandaSemua"
-                    class="ml-1 font-semibold text-[#1a6bf0]">· Tandakan semua dibaca</button>
+                <button v-if="belumDibaca" type="button" @click="tandaSemua" class="ml-1 font-semibold text-[#1a6bf0]">·
+                    Tandakan semua
+                    dibaca</button>
             </p>
             <button v-if="sudahDibaca.length" type="button" @click="padamDibaca"
                 class="relative mt-2 inline-flex items-center gap-1.5 text-[13px] font-semibold text-[#ff3b30] active:opacity-70">
@@ -94,14 +96,21 @@ const padamDibaca = async () => {
             <li v-for="e in emails" :key="e.id">
                 <button type="button" @click="buka(e)"
                     class="flex w-full items-start gap-3 rounded-2xl bg-white px-4 py-3.5 text-left shadow-[0_4px_12px_rgba(27,58,107,0.06)] transition active:scale-[0.99]">
-                    <span class="mt-1.5 size-2 shrink-0 rounded-full" :class="e.unread ? 'bg-[#1a6bf0]' : 'bg-transparent'"></span>
+                    <span class="mt-1.5 size-2 shrink-0 rounded-full"
+                        :class="e.unread ? 'bg-[#1a6bf0]' : 'bg-transparent'"></span>
                     <span class="min-w-0 flex-1">
                         <span class="flex items-baseline justify-between gap-3">
-                            <span class="truncate text-[14px]" :class="e.unread ? 'font-bold' : 'font-medium text-[#5a6a85]'">{{ e.tajuk }}</span>
-                            <span class="shrink-0 text-[11px]" :class="e.unread ? 'font-semibold text-[#1a6bf0]' : 'text-[#8a97ad]'">{{ e.masa }}</span>
+                            <span class="truncate text-[14px]"
+                                :class="e.unread ? 'font-bold' : 'font-medium text-[#5a6a85]'">{{
+                                e.tajuk }}</span>
+                            <span class="shrink-0 text-[11px]"
+                                :class="e.unread ? 'font-semibold text-[#1a6bf0]' : 'text-[#8a97ad]'">{{ e.masa
+                                }}</span>
                         </span>
-                        <span class="mt-0.5 line-clamp-2 block text-[12px] leading-snug text-[#8a97ad]">{{ e.mesej }}</span>
-                        <span v-if="e.kategori" class="mt-1.5 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                        <span class="mt-0.5 line-clamp-2 block text-[12px] leading-snug text-[#8a97ad]">{{ e.mesej
+                            }}</span>
+                        <span v-if="e.kategori"
+                            class="mt-1.5 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold"
                             :class="kategoriEmel(e.kategori).kelas">{{ kategoriEmel(e.kategori).label }}</span>
                     </span>
                 </button>

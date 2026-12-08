@@ -12,6 +12,22 @@ const padam = async (id) => {
     const ok = await sahkan({ tajuk: 'Padam pengguna ini?', mesej: 'Akaun pengguna akan dipadam. Tindakan ini tidak boleh dibatalkan.', butang: 'Padam', bahaya: true })
     if (ok) router.delete(`/admin/pengguna/${id}`, { preserveScroll: true })
 }
+
+// Sandaran untuk pegawai tanpa e-mel: kata laluan sementara dipaparkan sekali di atas halaman
+const resetKataLaluan = async (u) => {
+    const ok = await sahkan({
+        tajuk: `Reset kata laluan ${u.name}?`,
+        mesej: 'Kata laluan sementara akan dijana dan dipaparkan sekali sahaja. Serahkan sendiri kepada pegawai; mereka wajib menukarnya selepas log masuk.',
+        butang: 'Jana kata laluan',
+    })
+    if (ok) router.post(`/admin/pengguna/${u.id}/reset-kata-laluan`, {}, { preserveScroll: false })
+}
+
+const statusAkaun = (u) => {
+    if (!u.diaktifkan_pada) return { label: 'Belum aktif', class: 'bg-gray-100 text-gray-600' }
+    if (u.wajib_tukar_kata_laluan) return { label: 'Kata laluan sementara', class: 'bg-amber-100 text-amber-700' }
+    return { label: 'Aktif', class: 'bg-green-100 text-green-700' }
+}
 </script>
 
 <template>
@@ -30,6 +46,7 @@ const padam = async (id) => {
                         <th class="p-3">No. Kad Pengenalan</th>
                         <th class="p-3">Peranan</th>
                         <th class="p-3">Bahagian</th>
+                        <th class="p-3">Status Akaun</th>
                         <th class="p-3 text-right">Tindakan</th>
                     </tr>
                 </thead>
@@ -43,12 +60,16 @@ const padam = async (id) => {
                             </span>
                         </td>
                         <td class="p-3">{{ u.bahagian?.kod_bahagian ?? '-' }}</td>
-                        <td class="p-3 text-right">
+                        <td class="p-3">
+                            <span :class="['px-2 py-1 text-xs rounded-full font-semibold whitespace-nowrap', statusAkaun(u).class]">{{ statusAkaun(u).label }}</span>
+                        </td>
+                        <td class="p-3 text-right whitespace-nowrap">
+                            <button v-if="u.id !== $page.props.auth.user.id" @click="resetKataLaluan(u)" class="text-purple-700 hover:text-purple-900 font-medium text-xs mr-3">Reset kata laluan</button>
                             <button @click="padam(u.id)" class="text-red-600 hover:text-red-900 font-medium text-xs">Padam</button>
                         </td>
                     </tr>
                     <tr v-if="!users.data.length">
-                        <td colspan="5" class="p-4 text-center text-gray-400">Tiada rekod pengguna ditemui.</td>
+                        <td colspan="6" class="p-4 text-center text-gray-400">Tiada rekod pengguna ditemui.</td>
                     </tr>
                 </tbody>
             </table>

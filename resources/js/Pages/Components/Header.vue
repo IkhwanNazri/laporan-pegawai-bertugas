@@ -66,7 +66,7 @@ const notificationTime = (notification) => {
 
 <template>
 
-    <header class="hidden md:flex  w-full pt-6 px-8 pb-4 justify-end items-center gap-3 z-20 ">
+    <header class="hidden md:flex  w-full pt-6 px-8 pb-4 justify-end items-center gap-3 z-20 font-['Poppins']">
 
 
         <!-- version tab -->

@@ -3,10 +3,10 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Models\LogAudit;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Validation\Rules\Password;
 
 class PasswordController extends Controller
 {
@@ -17,12 +17,16 @@ class PasswordController extends Controller
     {
         $validated = $request->validateWithBag('updatePassword', [
             'current_password' => ['required', 'current_password'],
-            'password' => ['required', Password::defaults(), 'confirmed'],
+            'password' => ['required', PengaktifanController::peraturanKataLaluan(), 'confirmed', 'different:current_password'],
+        ], [
+            'current_password.current_password' => 'Kata laluan semasa tidak tepat.',
+            'password.different' => 'Kata laluan baharu mesti berbeza daripada kata laluan semasa.',
+            ...PengaktifanController::mesejKataLaluan(),
         ]);
 
-        $request->user()->update([
-            'password' => Hash::make($validated['password']),
-        ]);
+        $user = $request->user();
+        User::tanpaAudit(fn () => $user->tetapkanKataLaluan($validated['password']));
+        LogAudit::rekod('tukar_kata_laluan', 'auth', 'Kata laluan ditukar oleh pengguna.', $user);
 
         return back()->with('status', 'password-updated');
     }
