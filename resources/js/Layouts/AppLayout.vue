@@ -75,7 +75,7 @@ const navAktif = window.location.pathname.startsWith('/profile') ? 'profil' : 'h
 
                 <!-- Kad amaran kata laluan -->
                 <div v-if="mesejKataLaluan && !kadDitutup" role="alert"
-                    class="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#be123c] via-[#e11d48] to-[#fb7185] p-5 pr-14 text-white shadow-lg shadow-rose-200 flex flex-wrap items-center gap-4">
+                    class="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#be123c] via-[#e11d48] to-[#fb7185] p-4 pr-12 sm:p-5 sm:pr-14 text-white shadow-lg shadow-rose-200 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
                     <button type="button" @click="tutupKadKataLaluan" aria-label="Tutup amaran"
                         class="absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-white/20 ring-1 ring-white/40 hover:bg-white/30 transition">
                         <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
@@ -87,20 +87,23 @@ const navAktif = window.location.pathname.startsWith('/profile') ? 'profil' : 'h
                         <rect x="4" y="11" width="16" height="10" rx="2" />
                         <path d="M8 11V7a4 4 0 0 1 8 0v4" />
                     </svg>
-                    <span
-                        class="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/20 ring-1 ring-white/40">
-                        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <rect x="4" y="11" width="16" height="10" rx="2" />
-                            <path d="M8 11V7a4 4 0 0 1 8 0v4" />
-                        </svg>
-                    </span>
-                    <div class="relative min-w-0 flex-1">
-                        <p class="font-semibold">Keselamatan akaun</p>
-                        <p class="text-sm text-white">{{ mesejKataLaluan }}</p>
+                    <!-- Ikon + teks sentiasa sebaris; butang turun ke bawah di skrin kecil -->
+                    <div class="relative flex min-w-0 flex-1 items-start gap-3 sm:items-center sm:gap-4">
+                        <span
+                            class="flex h-10 w-10 sm:h-11 sm:w-11 shrink-0 items-center justify-center rounded-xl bg-white/20 ring-1 ring-white/40">
+                            <svg class="w-5 h-5 sm:w-6 sm:h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <rect x="4" y="11" width="16" height="10" rx="2" />
+                                <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                            </svg>
+                        </span>
+                        <div class="min-w-0 flex-1">
+                            <p class="font-semibold">Keselamatan akaun</p>
+                            <p class="text-sm text-white">{{ mesejKataLaluan }}</p>
+                        </div>
                     </div>
                     <a v-if="!diProfil" href="/profile"
-                        class="relative rounded-xl bg-white px-4 py-2 text-sm font-semibold text-[#be123c] shadow-sm hover:bg-rose-50">
+                        class="relative w-full sm:w-auto shrink-0 rounded-xl bg-white px-4 py-2.5 sm:py-2 text-center text-sm font-semibold text-[#be123c] shadow-sm hover:bg-rose-50">
                         Tukar kata laluan
                     </a>
                 </div>
