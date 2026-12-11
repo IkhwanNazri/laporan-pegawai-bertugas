@@ -187,7 +187,7 @@ onMounted(() => {
                         <p class="slide-in delay-1 text-3xl xl:text-4xl font-bold  text-white"
                             style="font-family: 'OpenSauceOne', sans-serif;">Sistem</p>
                         <h1 class="slide-in delay-2 text-6xl xl:text-7xl font-extrabold leading-none tracking-tight mt-1 text-white drop-shadow-[0_4px_18px_rgba(0,0,0,0.35)]"
-                            style="font-family: 'Montserrat', sans-serif;">
+                            style="font-family: 'Poppins', sans-serif;">
                             PEGAWAI</h1>
                         <p class="slide-in delay-3 text-2xl xl:text-3xl font-bold tracking-[0.3em] mt-2 text-white">
                             BERTUGAS</p>
@@ -219,7 +219,7 @@ onMounted(() => {
                     </div>
 
                     <div class="rounded-[2rem] shadow-[0_30px_80px_-24px_rgba(59,10,122,0.45)]">
-                        <div class="rounded-[2rem] bg-white/95 backdrop-blur-xl px-6 py-8 sm:px-12 sm:py-10">
+                        <div class="rounded-[2rem] bg-white/95 px-6 py-8 sm:px-12 sm:py-10">
 
                             <p v-if="status" class="mb-4 rounded-xl bg-green-50 px-4 py-3 text-sm font-medium text-green-700">{{ status }}</p>
                             <p v-if="statusRalat" class="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700">{{ statusRalat }}</p>
@@ -375,7 +375,7 @@ onMounted(() => {
 
         <!-- Popup aktifkan akaun / lupa kata laluan -->
         <div v-if="popup.buka" class="fixed inset-0 z-50 flex items-center justify-center px-4" role="dialog" aria-modal="true" aria-labelledby="tajuk-popup">
-            <div class="absolute inset-0 bg-black/50 backdrop-blur-sm" @click="tutupPopup"></div>
+            <div class="absolute inset-0 bg-black/50" @click="tutupPopup"></div>
             <div class="relative w-full max-w-md rounded-3xl bg-white p-6 sm:p-8 shadow-2xl">
                 <button type="button" @click="tutupPopup" class="absolute right-4 top-4 p-1 text-slate-400 hover:text-slate-700" aria-label="Tutup">
                     <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18" /></svg>

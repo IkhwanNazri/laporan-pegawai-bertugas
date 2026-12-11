@@ -21,7 +21,7 @@ const menu = [
     <nav class="pointer-events-none fixed inset-x-0 bottom-0 z-50 mx-auto max-w-md px-4 font-jakarta
         pb-[max(env(safe-area-inset-bottom),12px)]">
         <ul class="pointer-events-auto grid grid-cols-3 items-end rounded-[50px] bg-white/70 ring-white ring-1 px-4 pb-2 pt-2
-             shadow-[0_-4px_30px_rgba(27,58,107,0.10)] backdrop-blur-xl backdrop-saturate-150">
+             shadow-[0_-4px_30px_rgba(27,58,107,0.10)]">
             <li v-for="m in menu" :key="m.kunci">
                 <a v-if="m.tengah" :href="m.href" :aria-current="m.kunci === props.aktif ? 'page' : undefined"
                     class="flex flex-col items-center gap-1 text-[11px] font-semibold active:scale-95 transition"

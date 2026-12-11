@@ -151,7 +151,7 @@ const submitBulkDelete = () => hantarPukal('bulkDeleteForm', {
     bahaya: true,
 })
 
-const pilih = 'block w-full rounded-lg border-gray-300 text-sm shadow-sm focus:border-purple-500 focus:ring-purple-500'
+const pilih = 'kawalan-elok'
 </script>
 
 <template>
@@ -166,7 +166,7 @@ const pilih = 'block w-full rounded-lg border-gray-300 text-sm shadow-sm focus:b
 
                 <div class="flex flex-wrap gap-2">
                     <a :href="`/pka/jadual/cetak?${urlCetak}`"
-                        class="inline-flex items-center gap-2 px-4 py-2 bg-white text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50 transition">
+                        class="butang-oren">
                         <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24"
                             stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -177,7 +177,7 @@ const pilih = 'block w-full rounded-lg border-gray-300 text-sm shadow-sm focus:b
                         Lihat
                     </a>
                     <a :href="`/pka/jadual/cetak/pdf?${urlCetak}`"
-                        class="inline-flex items-center gap-2 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition">
+                        class="inline-flex items-center gap-2 px-4 py-2 butang-merah transition">
                         <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24"
                             stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -186,13 +186,13 @@ const pilih = 'block w-full rounded-lg border-gray-300 text-sm shadow-sm focus:b
                         Export PDF
                     </a>
                     <a href="/pka/jadual/pilihan"
-                        class="inline-flex items-center gap-2 px-4 py-2 bg-purple-700 text-white rounded-lg hover:bg-purple-800 transition">
+                        class="butang-kilat">
                         <span class="text-lg">+</span> Tambah Jadual
                     </a>
                 </div>
             </div>
 
-            <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+            <div class="kad-kaca overflow-hidden">
                 <!-- CARD HEADER -->
                 <div
                     class="px-6 py-5 border-b border-gray-200 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
@@ -217,7 +217,7 @@ const pilih = 'block w-full rounded-lg border-gray-300 text-sm shadow-sm focus:b
                         <form id="bulkEmailForm" action="/pka/jadual/bulk-email" method="POST">
                             <input type="hidden" name="_token" :value="csrfToken">
                             <button type="button" @click="submitBulkEmail"
-                                class="inline-flex items-center gap-2 px-4 py-2 bg-purple-700 text-white rounded-lg hover:bg-purple-800 transition">
+                                class="inline-flex items-center gap-2 px-4 py-2 butang-kilat transition">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24"
                                     stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -229,7 +229,7 @@ const pilih = 'block w-full rounded-lg border-gray-300 text-sm shadow-sm focus:b
                         <form id="bulkDeleteForm" action="/pka/jadual/bulk-delete" method="POST">
                             <input type="hidden" name="_token" :value="csrfToken">
                             <button type="button" @click="submitBulkDelete"
-                                class="inline-flex items-center gap-2 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition">
+                                class="inline-flex items-center gap-2 px-4 py-2 butang-merah transition">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24"
                                     stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -243,14 +243,13 @@ const pilih = 'block w-full rounded-lg border-gray-300 text-sm shadow-sm focus:b
 
                 <!-- PENAPIS -->
                 <div
-                    class="px-6 py-4 border-b border-gray-200 bg-gray-50/60 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+                    class="px-6 py-4 border-b border-gray-200 bg-white/40 grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3 items-end">
                     <div>
-                        <label class="block text-xs font-semibold text-gray-500 mb-1">Bulan</label>
-                        <div class="flex gap-1">
-                            <input v-model="tapis.bulan" type="month" :class="pilih">
-                            <button v-if="tapis.bulan" type="button" @click="tapis.bulan = ''" title="Semua bulan"
-                                class="shrink-0 px-2 text-xs font-semibold text-gray-500 border border-gray-300 rounded-lg bg-white hover:bg-gray-100">Semua</button>
+                        <div class="flex items-center justify-between mb-1">
+                            <label class="text-xs font-semibold text-gray-500">Bulan</label>
+                            <button v-if="tapis.bulan" type="button" @click="tapis.bulan = ''" class="text-[11px] font-semibold text-purple-700 hover:underline">Semua bulan</button>
                         </div>
+                        <input v-model="tapis.bulan" type="month" :class="pilih">
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-gray-500 mb-1">Bahagian</label>
@@ -281,7 +280,7 @@ const pilih = 'block w-full rounded-lg border-gray-300 text-sm shadow-sm focus:b
                             <option v-for="s in pilihanSusunan" :key="s.kunci" :value="s.kunci">{{ s.label }}</option>
                         </select>
                     </div>
-                    <div v-if="adaTapisan" class="sm:col-span-2 lg:col-span-5 -mt-1">
+                    <div v-if="adaTapisan" class="col-span-full -mt-1">
                         <button type="button" @click="setSemula"
                             class="text-xs font-semibold text-purple-700 hover:underline">
                             ✕ Set semula penapis
@@ -290,9 +289,9 @@ const pilih = 'block w-full rounded-lg border-gray-300 text-sm shadow-sm focus:b
                 </div>
 
                 <!-- TABLE -->
-                <div class="overflow-x-auto">
-                    <table class="min-w-full divide-y divide-gray-200">
-                        <thead class="bg-gray-50">
+                <div>
+                    <table class="w-full divide-y divide-gray-200">
+                        <thead class="bg-white/40">
                             <tr>
                                 <th class="px-4 py-3 text-left">
                                     <input v-model="selectAll" type="checkbox" aria-label="Pilih semua"
@@ -309,13 +308,7 @@ const pilih = 'block w-full rounded-lg border-gray-300 text-sm shadow-sm focus:b
                                     Nama</th>
                                 <th
                                     class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                                    Emel</th>
-                                <th
-                                    class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
                                     Status Emel</th>
-                                <th
-                                    class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                                    Dicipta</th>
                                 <th
                                     class="px-4 py-3 text-center text-xs font-semibold text-gray-600 uppercase tracking-wider">
                                     Hantar Emel</th>
@@ -327,7 +320,7 @@ const pilih = 'block w-full rounded-lg border-gray-300 text-sm shadow-sm focus:b
 
                         <tbody class="bg-white divide-y divide-gray-200">
                             <tr v-for="jadual in jadualList" :key="jadual.id"
-                                class="hover:bg-gray-50 transition align-top">
+                                class="hover:bg-white/50 transition align-top">
                                 <td class="px-4 py-4">
                                     <input v-model="selectedIds" type="checkbox" :value="jadual.id"
                                         class="rounded border-gray-300 text-purple-700 focus:ring-purple-500">
@@ -347,15 +340,14 @@ const pilih = 'block w-full rounded-lg border-gray-300 text-sm shadow-sm focus:b
                                     </span>
                                 </td>
 
-                                <td class="px-4 py-4 min-w-[220px]">
+                                <td class="px-4 py-4">
                                     <p class="text-sm font-medium text-gray-800">{{ jadual.pegawai?.name ?? '-' }}</p>
+                                    <p class="text-xs text-gray-500 break-all">{{ jadual.email ?? 'Tiada e-mel' }}</p>
                                     <p class="text-xs text-gray-500">{{ jadual.bahagian ?? '-' }}</p>
                                     <p v-if="jadual.pegawai_ganti" class="text-xs text-gray-400">Ganti: {{
                                         jadual.pegawai_ganti }}</p>
                                 </td>
 
-                                <td class="px-4 py-4 text-sm text-gray-600 whitespace-nowrap">{{ jadual.email ?? '-' }}
-                                </td>
 
                                 <td class="px-4 py-4 whitespace-nowrap">
                                     <span
@@ -367,10 +359,9 @@ const pilih = 'block w-full rounded-lg border-gray-300 text-sm shadow-sm focus:b
                                         <span v-if="jadual.emel_bilangan > 1" class="text-gray-400">({{
                                             jadual.emel_bilangan }} kali)</span>
                                     </p>
+                                    <p class="mt-1 text-[11px] text-gray-400">Dicipta {{ jadual.dibuat_pada ?? '-' }}</p>
                                 </td>
 
-                                <td class="px-4 py-4 whitespace-nowrap text-xs text-gray-600">{{ jadual.dibuat_pada ??
-                                    '-' }}</td>
 
                                 <td class="px-4 py-4 text-center">
                                     <form v-if="jadual.email" :id="`reminder-form-${jadual.id}`"
@@ -415,7 +406,7 @@ const pilih = 'block w-full rounded-lg border-gray-300 text-sm shadow-sm focus:b
                             </tr>
 
                             <tr v-if="jadualList.length === 0">
-                                <td colspan="9" class="px-6 py-12 text-center text-gray-500">
+                                <td colspan="7" class="px-6 py-12 text-center text-gray-500">
                                     Tiada rekod jadual ditemui<span v-if="adaTapisan"> untuk penapis ini</span>.
                                 </td>
                             </tr>
@@ -428,7 +419,7 @@ const pilih = 'block w-full rounded-lg border-gray-300 text-sm shadow-sm focus:b
                     class="px-6 py-4 border-t border-gray-200 flex flex-wrap items-center gap-2">
                     <template v-for="(link, index) in jaduals.links" :key="index">
                         <a v-if="link.url" :href="link.url" v-html="link.label"
-                            class="px-3 py-2 text-sm rounded-lg border border-gray-200 hover:bg-gray-50 transition"
+                            class="px-3 py-2 text-sm rounded-lg border border-gray-200 hover:bg-white/50 transition"
                             :class="{ 'bg-purple-700 text-white border-purple-700': link.active }"></a>
                         <span v-else v-html="link.label"
                             class="px-3 py-2 text-sm rounded-lg border border-gray-200 text-gray-400"></span>

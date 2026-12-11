@@ -53,7 +53,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <div class="relative overflow-hidden rounded-3xl border border-white/70 bg-white/55 p-5 shadow-[0_8px_35px_rgba(88,28,135,0.08)] backdrop-blur-xl">
+    <div class="relative overflow-hidden rounded-3xl border border-white/70 bg-white/80 p-5 shadow-[0_8px_35px_rgba(88,28,135,0.08)]">
         <h2 class="font-['Poppins'] text-xl font-semibold tracking-tight text-gray-800">Kalendar Bertugas</h2>
         <p class="mt-1 mb-4 text-[11px] font-medium text-gray-500">Lihat jadual pegawai secara bulanan</p>
         <div ref="el" class="kalender w-full"></div>
@@ -62,8 +62,8 @@ onBeforeUnmount(() => {
     <!-- MODAL PEGAWAI -->
     <Teleport to="body">
         <div v-if="modal" @keydown.esc="modal = null" class="fixed inset-0 z-[9999] flex items-center justify-center p-4">
-            <div class="absolute inset-0 bg-black/30 backdrop-blur-sm" @click="modal = null"></div>
-            <div class="relative w-full max-w-md rounded-[24px] border border-white/50 bg-white/80 backdrop-blur-2xl shadow-2xl font-[Poppins]">
+            <div class="absolute inset-0 bg-black/30" @click="modal = null"></div>
+            <div class="relative w-full max-w-md rounded-[24px] border border-white/50 bg-white/80 shadow-2xl font-[Poppins]">
                 <div class="px-6 py-5 flex items-center justify-between">
                     <div>
                         <h3 class="text-sm font-semibold text-gray-800">Pegawai Bertugas</h3>

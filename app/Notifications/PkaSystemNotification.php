@@ -43,6 +43,8 @@ class PkaSystemNotification extends Notification
                 'mesej'      => $this->mesej,
                 'kodLaporan' => $this->kodLaporan,
                 'url'        => $this->url,
+                'kategori'   => $this->kategori,
+                'namaUser'   => $notifiable->name ?? 'Pegawai',
             ]);
     }
     // Format Notifikasi Pangkalan Data
@@ -53,6 +55,7 @@ class PkaSystemNotification extends Notification
             'mesej'      => $this->mesej,
             'url'        => $this->url,
             'kategori'   => $this->kategori,
+            'kodLaporan' => $this->kodLaporan,
         ];
     }
 }

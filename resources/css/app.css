@@ -1,3 +1,202 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Kad kaca untuk halaman desktop (sama gaya dengan kad papan pemuka) */
+@layer components {
+    .kad-kaca {
+        background-color: rgba(255, 255, 255, .82);
+        border: 1px solid rgba(255, 255, 255, .85);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 14px 32px -24px rgba(60, 35, 130, .45);
+        border-radius: 28px;
+    }
+    @supports (corner-shape: squircle) {
+        .kad-kaca { border-radius: 52px; corner-shape: squircle; }
+    }
+}
+
+/* Label sidebar muncul lembut bila sidebar dibuka (opacity/transform sahaja: murah) */
+@keyframes label-muncul {
+    from { opacity: 0; transform: translateX(-6px); }
+    to { opacity: 1; transform: none; }
+}
+.label-muncul { animation: label-muncul .18s ease-out; }
+
+/* Kawalan borang yang kemas (select / input) */
+@layer components {
+    .kawalan-elok {
+        display: block;
+        width: 100%;
+        height: 44px;
+        padding: 0 40px 0 14px;
+        border: 1px solid #E4DEF5;
+        border-radius: 14px;
+        background-color: #fff;
+        font-size: 14px;
+        color: #1E1B3A;
+        box-shadow: 0 1px 2px rgba(28, 26, 34, .05);
+        transition: border-color .15s, box-shadow .15s;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .dark .kad-kaca {
+        background-color: #1A1826;
+        border-color: rgba(255, 255, 255, .06);
+        box-shadow: none;
+    }
+    select.kawalan-elok {
+        appearance: none;
+        -webkit-appearance: none;
+        cursor: pointer;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='%237C3AED'%3E%3Cpath fill-rule='evenodd' d='M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.17l3.71-3.94a.75.75 0 1 1 1.08 1.04l-4.25 4.5a.75.75 0 0 1-1.08 0l-4.25-4.5a.75.75 0 0 1 .02-1.06Z' clip-rule='evenodd'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 12px center;
+        background-size: 18px;
+    }
+    input.kawalan-elok { padding-right: 14px; }
+    .kawalan-elok:hover { border-color: #CFC4F2; }
+    .kawalan-elok:focus { outline: none; border-color: #7C3AED; box-shadow: 0 0 0 3px rgba(124, 58, 237, .18); }
+}
+
+/* Semua select lebar penuh dalam kad guna gaya yang sama */
+@layer components {
+    .kad-kaca select.w-full:not([multiple]) { @apply kawalan-elok; }
+}
+
+/* Butang ungu berkilat (gaya sama dengan menu aktif sidebar).
+   Guna: <a class="butang-kilat">...</a> — hanya perlu satu kelas ini. */
+@layer components {
+    .butang-kilat {
+        @apply relative isolate inline-flex items-center justify-center gap-2 overflow-hidden rounded-full px-5 py-2.5 text-sm font-semibold text-white;
+        background: linear-gradient(145deg, #9F7AEA 0%, #7C3AED 45%, #5B21B6 100%);
+        box-shadow: inset 0 -4px 10px rgba(0, 0, 0, .18), inset 0 2px 5px rgba(255, 255, 255, .5), 0 10px 20px -10px rgba(91, 33, 182, .8);
+        transition: transform 150ms ease-out, filter 200ms ease, box-shadow 200ms ease;
+    }
+   .butang-merah {
+    @apply relative isolate inline-flex items-center justify-center gap-2 overflow-hidden rounded-full px-5 py-2.5 text-sm font-semibold text-white;
+    background: linear-gradient(145deg, #FB7185 0%, #E11D48 55%, #BE123C 100%);
+    box-shadow: inset 0 -4px 10px rgba(0, 0, 0, .18), inset 0 2px 5px rgba(255, 255, 255, .45), 0 10px 20px -10px rgba(190, 18, 60, .8);
+    transition: transform 150ms ease-out, filter 200ms ease, box-shadow 200ms ease;
+}
+
+/* Kilauan di bahagian atas */
+.butang-merah::before {
+    content: '';
+    position: absolute;
+    left: 8%;
+    right: 8%;
+    top: 2px;
+    height: 42%;
+    z-index: -1;
+    border-radius: 9999px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, .55), rgba(255, 255, 255, 0));
+    pointer-events: none;
+}
+
+.butang-merah:hover { filter: brightness(1.06); }
+.butang-merah:active { transform: scale(.96); }
+
+    .butang-kilat::before {
+        content: '';
+        position: absolute;
+        left: 8%;
+        right: 8%;
+        top: 2px;
+        height: 42%;
+        z-index: -1;
+        border-radius: 9999px;
+        background: linear-gradient(180deg, rgba(255, 255, 255, .55), rgba(255, 255, 255, 0));
+        pointer-events: none;
+    }
+
+    .butang-kilat:hover {
+        filter: brightness(1.06);
+        box-shadow: inset 0 -4px 10px rgba(0, 0, 0, .18), inset 0 2px 5px rgba(255, 255, 255, .5), 0 14px 26px -12px rgba(91, 33, 182, .9);
+    }
+
+    .butang-kilat:active {
+        transform: scale(.96);
+    }
+
+    .butang-kilat:focus-visible {
+        outline: 2px solid #7C3AED;
+        outline-offset: 3px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .butang-kilat:active {
+            transform: none;
+        }
+    }
+}
+
+/* Butang putih berkilat. Guna: <a class="butang-putih"><svg .../> Lihat</a> */
+@layer components {
+    .butang-putih {
+        @apply relative isolate inline-flex items-center justify-center gap-2 overflow-hidden rounded-full px-5 py-2.5 text-sm font-semibold text-[#3A2A6B];
+        background: linear-gradient(180deg, #FFFFFF 0%, #F4F1FA 100%);
+        box-shadow: inset 0 -3px 8px rgba(91, 33, 182, .08), inset 0 1px 0 #fff, 0 0 0 1px rgba(91, 33, 182, .12), 0 8px 18px -10px rgba(60, 35, 130, .45);
+        transition: transform 150ms ease-out, box-shadow 200ms ease, color 200ms ease;
+    }
+
+    .butang-putih svg {
+        @apply h-5 w-5 text-[#7C3AED];
+    }
+
+    .butang-putih:hover {
+        color: #5B21B6;
+        box-shadow: inset 0 -3px 8px rgba(91, 33, 182, .1), inset 0 1px 0 #fff, 0 0 0 1px rgba(124, 58, 237, .3), 0 12px 24px -12px rgba(60, 35, 130, .55);
+    }
+
+    .butang-putih:active {
+        transform: scale(.96);
+    }
+
+    .butang-putih:focus-visible {
+        outline: 2px solid #7C3AED;
+        outline-offset: 3px;
+    }
+}
+
+/* Butang oren berkilat. Guna: <a class="butang-oren"><svg .../> Lihat</a> */
+@layer components {
+    .butang-oren {
+        @apply relative isolate inline-flex items-center justify-center gap-2 overflow-hidden rounded-full px-5 py-2.5 text-sm font-semibold text-white;
+        background: linear-gradient(145deg, #FDBA74 0%, #F97316 50%, #C2410C 100%);
+        box-shadow: inset 0 -4px 10px rgba(0, 0, 0, .16), inset 0 2px 5px rgba(255, 255, 255, .5), 0 10px 20px -10px rgba(194, 65, 12, .8);
+        transition: transform 150ms ease-out, filter 200ms ease, box-shadow 200ms ease;
+    }
+
+    .butang-oren::before {
+        content: '';
+        position: absolute;
+        left: 8%;
+        right: 8%;
+        top: 2px;
+        height: 42%;
+        z-index: -1;
+        border-radius: 9999px;
+        background: linear-gradient(180deg, rgba(255, 255, 255, .55), rgba(255, 255, 255, 0));
+        pointer-events: none;
+    }
+
+    .butang-oren svg {
+        @apply h-5 w-5;
+    }
+
+    .butang-oren:hover {
+        filter: brightness(1.06);
+        box-shadow: inset 0 -4px 10px rgba(0, 0, 0, .16), inset 0 2px 5px rgba(255, 255, 255, .5), 0 14px 26px -12px rgba(194, 65, 12, .9);
+    }
+
+    .butang-oren:active {
+        transform: scale(.96);
+    }
+
+    .butang-oren:focus-visible {
+        outline: 2px solid #F97316;
+        outline-offset: 3px;
+    }
+}
+

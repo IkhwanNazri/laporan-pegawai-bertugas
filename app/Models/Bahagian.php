@@ -19,7 +19,7 @@ class Bahagian extends Model
     {
         return (string) $this->nama_bahagian;
     }
-    protected $fillable = ['kod_bahagian', 'nama_bahagian'];
+    protected $fillable = ['kod_bahagian', 'nama_bahagian', 'aras'];
 
     public function users()
     {

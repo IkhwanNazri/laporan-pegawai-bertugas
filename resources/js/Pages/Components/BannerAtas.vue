@@ -76,7 +76,7 @@ onUnmounted(() => {
 
                 <!-- WAKTU -->
                 <div
-                    class="inline-flex items-center mt-3 px-4 py-2 rounded-xl bg-white/20 backdrop-blur-md border border-white/30 text-white shadow-lg">
+                    class="inline-flex items-center mt-3 px-4 py-2 rounded-xl bg-white/20 border border-white/30 text-white shadow-lg">
 
                     <span class="font-semibold text-base md:text-lg">
                         {{ currentTime }}

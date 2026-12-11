@@ -32,11 +32,11 @@ const badge = {
     <LaporanMobile v-if="paparanMobile" :senarai="senarai" />
 
     <AppLayout v-else title="Senarai Laporan Saya">
-        <div class="bg-white shadow-sm rounded-2xl border border-gray-100 p-6">
+        <div class="kad-kaca p-6">
             <div class="overflow-x-auto">
                 <table class="w-full text-left border-collapse">
                     <thead>
-                        <tr class="border-b border-gray-200 text-sm text-gray-500 uppercase bg-gray-50">
+                        <tr class="border-b border-gray-200 text-sm text-gray-500 uppercase bg-white/40">
                             <th class="p-3">Kod Laporan</th>
                             <th class="p-3">Tarikh Tugas</th>
                             <th class="p-3">Bahagian / Aras</th>
@@ -45,7 +45,7 @@ const badge = {
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-100 text-sm">
-                        <tr v-for="l in laporans.data" :key="l.id" class="hover:bg-gray-50">
+                        <tr v-for="l in laporans.data" :key="l.id" class="hover:bg-white/40">
                             <td class="p-3 font-semibold text-purple-900">{{ l.kod_laporan }}</td>
                             <td class="p-3">{{ formatTarikh(l.jadual?.tarikh) }}</td>
                             <td class="p-3">{{ l.jadual?.bahagian?.kod_bahagian ?? '-' }} (Aras {{ l.jadual?.aras }})</td>

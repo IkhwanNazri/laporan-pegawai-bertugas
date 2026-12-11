@@ -16,10 +16,10 @@ export default {
     theme: {
         extend: {
             fontFamily: {
-                sans: ['Figtree', ...defaultTheme.fontFamily.sans],
-                // Paparan mobile Pegawai Bertugas
-                jakarta: ['"Plus Jakarta Sans Variable"', ...defaultTheme.fontFamily.sans],
-                // Jam besar di dashboard mobile
+                // Semua paparan guna Poppins
+                sans: ['Poppins', ...defaultTheme.fontFamily.sans],
+                jakarta: ['Poppins', ...defaultTheme.fontFamily.sans],
+                // Jam besar di dashboard mobile (Anton dimuat dalam app.blade.php)
                 jam: ['Anton', 'Impact', ...defaultTheme.fontFamily.sans],
             },
             keyframes: {

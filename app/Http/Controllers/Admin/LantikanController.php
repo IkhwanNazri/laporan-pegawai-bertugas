@@ -3,9 +3,12 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\JadualPkaController;
 use App\Models\LogAudit;
 use App\Models\Pegawai;
 use App\Models\PengecualianBertugas;
+use App\Models\SuratLantikan;
+use App\Models\TemplatSurat;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -38,7 +41,7 @@ class LantikanController extends Controller
     /** Lantikan yang dibenarkan bagi setiap peranan pentadbir */
     public const DIBENARKAN = [
         'superadmin' => ['ppkj', 'pka'],
-        'admin' => ['pka'],
+        'admin' => ['ppkj', 'pka'],
     ];
 
     private function pastikanDibenarkan(string $jenis): void
@@ -56,11 +59,63 @@ class LantikanController extends Controller
         $config = self::JENIS[$jenis];
         $pegawais = $this->pegawaiAktif();
 
+        // Surat lantikan pemegang lantikan jenis ini, ikut user_id
+        $surat = SuratLantikan::where('jenis', $jenis)->get()->keyBy('user_id')->map->ringkasan();
+        $denganSurat = fn (Collection $bahagians) => $bahagians->map(function (array $b) use ($surat) {
+            $b['pegawai'] = collect($b['pegawai'])->map(fn ($p) => [...$p, 'surat' => $surat[$p['user_id']] ?? null])->values();
+
+            return $b;
+        });
+
         return Inertia::render('Admin/Lantikan/Index', [
             'jenis' => ['kod' => $jenis, ...$config],
-            'bahagians' => $this->kumpulIkutBahagian($pegawais),
-            'luarPersonel' => $this->dilantikLuarPersonel($config['role'], $pegawais),
+            'bahagians' => $denganSurat($this->kumpulIkutBahagian($pegawais)),
+            'akaunTest' => $this->akaunTest($pegawais)->map(fn ($p) => [...$p, 'surat' => $surat[$p['user_id']] ?? null])->values(),
+            'senaraiAras' => JadualPkaController::ARAS,
+            'templatAktif' => TemplatSurat::aktifUntuk($jenis)?->only(['id', 'nama']),
         ]);
+    }
+
+    /**
+     * Akaun dalam jadual users yang tiada dalam pegawai aktif (akaun test / dummy),
+     * dipapar dalam tab TEST supaya boleh dilantik untuk ujian.
+     */
+    private function akaunTest(Collection $pegawais): Collection
+    {
+        return User::whereNotIn('no_ic', $pegawais->pluck('nokp'))
+            ->whereNotIn('role', array_keys(self::DIBENARKAN))
+            ->orderBy('name')
+            ->get(['id', 'name', 'no_ic', 'role', 'aras'])
+            ->map(fn (User $u) => [
+                'nokp' => $u->no_ic,
+                'name' => $u->name,
+                'jawatan' => 'Akaun test',
+                'gred' => null,
+                'user_id' => $u->id,
+                'role' => $u->role,
+                'aras' => $u->aras,
+                'kecuali_gred' => false,
+                'dikecualikan' => false,
+            ]);
+    }
+
+    /** Lantik akaun test (tiada dalam jadual pegawais): tukar role sahaja */
+    private function lantikAkaunTest(string $nokp, array $config, ?string $aras)
+    {
+        $user = User::where('no_ic', $nokp)
+            ->whereNotIn('no_ic', Pegawai::where('aktif', true)->pluck('nokp'))
+            ->firstOrFail();
+
+        if (! in_array($user->role, [self::PEGAWAI_BERTUGAS, $config['role']], true)) {
+            return back()->with('error', e($user->name).' memegang peranan lain. Gugurkan dahulu.');
+        }
+
+        $roleLama = $user->role;
+        User::tanpaAudit(fn () => $user->update(['role' => $config['role'], ...$this->atributAras($aras)]));
+        LogAudit::rekod('lantik', 'lantikan', "{$user->name} (akaun test) dilantik sebagai {$config['singkatan']}{$this->teksAras($aras)}.", $user,
+            nilaiLama: ['role' => $roleLama], nilaiBaru: ['role' => $config['role'], 'aras' => $aras]);
+
+        return back()->with('success', "{$user->name} dilantik sebagai {$config['singkatan']}{$this->teksAras($aras)}.");
     }
 
     /**
@@ -71,9 +126,17 @@ class LantikanController extends Controller
     {
         $this->pastikanDibenarkan($jenis);
         $config = self::JENIS[$jenis];
-        $data = $request->validate(['nokp' => 'required|string|max:20']);
+        $data = $request->validate([
+            'nokp' => 'required|string|max:20',
+            // PKA: wajib pilih aras yang dijaga
+            'aras' => [$jenis === 'pka' ? 'required' : 'nullable', 'in:' . implode(',', JadualPkaController::ARAS)],
+        ], ['aras.required' => 'Sila pilih aras untuk PKA ini.']);
+        $aras = $jenis === 'pka' ? $data['aras'] : null;
 
-        $pegawai = Pegawai::where('nokp', $data['nokp'])->where('aktif', true)->firstOrFail();
+        $pegawai = Pegawai::where('nokp', $data['nokp'])->where('aktif', true)->first();
+        if (! $pegawai) {
+            return $this->lantikAkaunTest($data['nokp'], $config, $aras);
+        }
         $user = User::where('no_ic', $pegawai->nokp)->first();
 
         if ($user && ! in_array($user->role, [self::PEGAWAI_BERTUGAS, $config['role']], true)) {
@@ -81,11 +144,28 @@ class LantikanController extends Controller
         }
 
         $roleLama = $user?->role;
-        $dilantik = User::tanpaAudit(fn () => $this->lantik($pegawai, $user, $config['role']));
-        LogAudit::rekod('lantik', 'lantikan', "{$pegawai->name} dilantik sebagai {$config['singkatan']}.", $dilantik,
-            nilaiLama: ['role' => $roleLama], nilaiBaru: ['role' => $config['role']]);
+        $dilantik = User::tanpaAudit(function () use ($pegawai, $user, $config, $aras) {
+            $u = $this->lantik($pegawai, $user, $config['role']);
+            if ($aras) {
+                $u->update($this->atributAras($aras));
+            }
 
-        return back()->with('success', "{$pegawai->name} dilantik sebagai {$config['singkatan']}.");
+            return $u;
+        });
+        LogAudit::rekod('lantik', 'lantikan', "{$pegawai->name} dilantik sebagai {$config['singkatan']}{$this->teksAras($aras)}.", $dilantik,
+            nilaiLama: ['role' => $roleLama], nilaiBaru: ['role' => $config['role'], 'aras' => $aras]);
+
+        return back()->with('success', "{$pegawai->name} dilantik sebagai {$config['singkatan']}{$this->teksAras($aras)}.");
+    }
+
+    private function atributAras(?string $aras): array
+    {
+        return $aras ? ['aras' => $aras] : [];
+    }
+
+    private function teksAras(?string $aras): string
+    {
+        return $aras ? " (Aras {$aras})" : '';
     }
 
     /**
@@ -96,7 +176,7 @@ class LantikanController extends Controller
         $this->pastikanDibenarkan($jenis);
         abort_unless($user->role === self::JENIS[$jenis]['role'], 404);
 
-        User::tanpaAudit(fn () => $user->update(['role' => self::PEGAWAI_BERTUGAS]));
+        User::tanpaAudit(fn () => $user->update(['role' => self::PEGAWAI_BERTUGAS, 'aras' => null]));
         LogAudit::rekod('gugur_lantikan', 'lantikan', "{$user->name} digugurkan sebagai " . self::JENIS[$jenis]['singkatan'] . '.', $user,
             nilaiLama: ['role' => self::JENIS[$jenis]['role']], nilaiBaru: ['role' => self::PEGAWAI_BERTUGAS]);
 
@@ -161,11 +241,12 @@ class LantikanController extends Controller
                 'b.id as bahagian_id', 'b.kod_bahagian as singkatan', 'b.nama_bahagian',
             ]);
 
-        $users = User::whereIn('no_ic', $pegawais->pluck('nokp'))->get(['id', 'no_ic', 'role'])->keyBy('no_ic');
+        $users = User::whereIn('no_ic', $pegawais->pluck('nokp'))->get(['id', 'no_ic', 'role', 'aras'])->keyBy('no_ic');
 
         return $pegawais->each(function ($p) use ($users) {
             $p->user_id = $users[$p->nokp]->id ?? null;
             $p->role = $users[$p->nokp]->role ?? null;
+            $p->aras = $users[$p->nokp]->aras ?? null;
         });
     }
 
@@ -178,23 +259,12 @@ class LantikanController extends Controller
                 'singkatan' => $ahli->first()->singkatan ?: '-',
                 'nama' => $ahli->first()->nama_bahagian ?: 'Tiada Bahagian',
                 'pegawai' => $ahli->map(fn ($p) => [
-                    ...$p->only('nokp', 'name', 'jawatan', 'gred', 'kategori', 'user_id', 'role'),
+                    ...$p->only('nokp', 'name', 'jawatan', 'gred', 'kategori', 'user_id', 'role', 'aras'),
                     'kecuali_gred' => $p->dikecualikanIkutGred(),
                     'dikecualikan' => PengecualianBertugas::adakah((string) $p->nokp),
                 ])->values(),
             ])
             ->sortBy('nama')
             ->values();
-    }
-
-    /**
-     * Pemegang lantikan yang tiada / tidak aktif dalam personel, supaya masih boleh digugurkan.
-     */
-    private function dilantikLuarPersonel(string $role, Collection $pegawais): Collection
-    {
-        return User::where('role', $role)
-            ->whereNotIn('no_ic', $pegawais->pluck('nokp'))
-            ->orderBy('name')
-            ->get(['id', 'name', 'no_ic']);
     }
 }

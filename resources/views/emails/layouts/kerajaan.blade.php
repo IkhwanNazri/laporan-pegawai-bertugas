@@ -1,9 +1,11 @@
 {{--
-    Templat e-mel rasmi Kementerian Perpaduan Negara (gaya e-mel rasmi KPN).
+    Templat e-mel rasmi Kementerian Perpaduan Negara (format surat kerajaan).
     Guna: @extends('emails.layouts.kerajaan') dengan
-      @section('tajuk')      : tajuk dokumen
-      @section('penerima')   : blok nama / jawatan / bahagian (huruf tebal)
-      @section('kandungan')  : isi bernombor
+      @section('tajuk')         : perkara (huruf besar, tebal)
+      @section('rujukan')       : (pilihan) Ruj. Kami & Tarikh di kanan atas
+      @section('penerima')      : blok nama / jawatan / bahagian
+      @section('kandungan')     : isi surat (perenggan bernombor)
+      @section('penandatangan') : (pilihan) blok penandatangan; lalai Pentadbir Sistem
     Logo Jata Negara dibenamkan (embed) supaya dipaparkan tanpa bergantung pada URL pelayan.
 --}}
 @php
@@ -17,49 +19,74 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>@yield('tajuk')</title>
 </head>
-<body style="margin:0; padding:24px 20px; background-color:#ffffff; font-family:Arial, Helvetica, sans-serif; font-size:13px; line-height:1.6; color:#000000;">
-<div style="max-width:760px;">
+<body style="margin:0; padding:24px 16px; background-color:#ffffff; font-family:Arial, Helvetica, sans-serif; font-size:14px; line-height:1.6; color:#000000;">
+<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="max-width:720px; margin:0 auto;">
+    {{-- Kepala surat --}}
+    <tr>
+        <td align="center" style="padding-bottom:10px;">
+            <img src="{{ $logo }}" width="72" alt="Jata Negara" style="display:block; width:72px; height:auto; border:0; margin:0 auto;">
+            <p style="margin:8px 0 0; font-size:15px; font-weight:bold; letter-spacing:.5px;">KEMENTERIAN PERPADUAN NEGARA</p>
+            <p style="margin:2px 0 0; font-size:12px;">Sistem Pegawai Bertugas</p>
+        </td>
+    </tr>
+    <tr><td style="border-top:2px solid #000000; font-size:0; line-height:0; height:1px;">&nbsp;</td></tr>
+    <tr><td style="border-top:1px solid #000000; font-size:0; line-height:0; height:3px;">&nbsp;</td></tr>
 
-    {{-- Kepala: Jata Negara + kementerian --}}
-    <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 20px;">
+    {{-- Rujukan & tarikh --}}
+    @hasSection('rujukan')
         <tr>
-            <td style="padding-right:12px; vertical-align:middle;">
-                <img src="{{ $logo }}" width="64" alt="Jata Negara" style="display:block; width:64px; height:auto; border:0;">
-            </td>
-            <td style="vertical-align:middle; font-size:13px; line-height:1.4;">
-                <strong>KEMENTERIAN PERPADUAN NEGARA</strong><br>
-                <span style="font-size:12px;">Sistem Pegawai Bertugas</span>
+            <td align="right" style="padding-top:14px;">
+                <table role="presentation" cellpadding="0" cellspacing="0" style="font-size:13px;">
+                    @yield('rujukan')
+                </table>
             </td>
         </tr>
-    </table>
+    @endif
 
-    <p style="margin:0 0 28px; font-weight:bold; font-style:italic;">ASSALAMUALAIKUM &amp; SALAM PERPADUAN</p>
+    <tr>
+        <td style="padding-top:22px;">
+            {{-- Penerima --}}
+            <div style="font-weight:bold; text-transform:uppercase; line-height:1.5;">
+                @yield('penerima')
+            </div>
 
-    <p style="margin:0 0 24px;">
-        <span style="background-color:#ffff00; font-weight:bold; font-style:italic; font-size:14px; padding:0 2px;">EMEL RASMI</span>
-    </p>
+            <p style="margin:22px 0 0;">Tuan/Puan,</p>
 
-    <div style="margin:0 0 28px; font-size:15px; font-weight:bold; line-height:1.5;">
-        @yield('penerima')
-    </div>
+            {{-- Perkara --}}
+            <p style="margin:18px 0 0; font-weight:bold; text-transform:uppercase;">@yield('tajuk')</p>
 
-    @yield('kandungan')
+            <div style="margin-top:14px; text-align:justify;">
+                @yield('kandungan')
+            </div>
 
-    <p style="margin:28px 0 0;">Dimaklumkan juga bahawa sebagai pengguna Sistem Pegawai Bertugas, tuan/puan adalah bertanggungjawab melindungi kerahsiaan data/maklumat Rahsia Rasmi Kerajaan. Adalah diingatkan agar tuan/puan sentiasa peka dengan SEMUA peraturan, arahan keselamatan dan pekeliling semasa yang berkuatkuasa bagi pengendalian data/maklumat Rahsia Rasmi Kerajaan yang berkaitan.</p>
+            <p style="margin:22px 0 0;">Sekian, terima kasih.</p>
 
-    <p style="margin:32px 0 0; font-weight:bold;">Sekian, Terima kasih.</p>
+            <p style="margin:22px 0 0; font-weight:bold;">"MALAYSIA MADANI"</p>
+            <p style="margin:4px 0 0; font-weight:bold;">"BERKHIDMAT UNTUK NEGARA"</p>
 
-    <p style="margin:32px 0 0; font-family:'Times New Roman', Times, serif; font-weight:bold;">"MALAYSIA MADANI"</p>
-    <p style="margin:12px 0 0; font-family:'Times New Roman', Times, serif; font-weight:bold;">"BERKHIDMAT UNTUK NEGARA"</p>
+            <p style="margin:22px 0 0;">Saya yang menjalankan amanah,</p>
 
-    <p style="margin:28px 0 0;">
-        <strong>Pentadbir Sistem Pegawai Bertugas</strong><br>
-        Kementerian Perpaduan Negara
-    </p>
+            <div style="margin-top:36px; line-height:1.5;">
+                @hasSection('penandatangan')
+                    @yield('penandatangan')
+                @else
+                    <strong>Pentadbir Sistem Pegawai Bertugas</strong><br>
+                    Kementerian Perpaduan Negara
+                @endif
+            </div>
+        </td>
+    </tr>
 
-    <p style="margin:32px 0 0; padding-top:12px; border-top:1px solid #d1d5db; font-size:11px; color:#6b7280;">
-        E-mel ini dijana secara automatik oleh Sistem Pegawai Bertugas. Sila jangan balas e-mel ini.
-    </p>
-</div>
+    {{-- Kaki --}}
+    <tr>
+        <td style="padding-top:32px;">
+            <p style="margin:0; padding-top:10px; border-top:1px solid #9ca3af; font-size:11px; line-height:1.5; color:#4b5563;">
+                E-mel ini dijana secara automatik oleh Sistem Pegawai Bertugas. Sila jangan balas e-mel ini.
+                Pengguna sistem adalah bertanggungjawab melindungi kerahsiaan data/maklumat Rahsia Rasmi Kerajaan
+                dan hendaklah mematuhi Arahan Keselamatan serta pekeliling semasa yang berkuat kuasa.
+            </p>
+        </td>
+    </tr>
+</table>
 </body>
 </html>

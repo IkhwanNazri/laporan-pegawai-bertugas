@@ -4,11 +4,13 @@ import { Link, usePage } from '@inertiajs/vue3'
 import AppLayout from '../../../Layouts/AppLayout.vue'
 import Pagination from '../../Components/Pagination.vue'
 import JadualMobile from './JadualMobile.vue'
+import PilihPengganti from './PilihPengganti.vue'
 import { useIsMobile } from '../../../composables/useIsMobile.js'
 
 defineProps({
     jaduals: Object,
     senarai: { type: Array, default: () => [] }, // semua jadual, untuk versi mobile
+    calonPengganti: { type: Object, default: () => ({}) }, // bahagian_id => senarai pegawai layak
 })
 
 // Pegawai Bertugas di telefon dapat jadual versi mobile
@@ -20,10 +22,10 @@ const isMingguan = (jadual) => (jadual.jenis ?? 'harian').toLowerCase() === 'min
 </script>
 
 <template>
-    <JadualMobile v-if="paparanMobile" :senarai="senarai" />
+    <JadualMobile v-if="paparanMobile" :senarai="senarai" :calon-pengganti="calonPengganti" />
 
     <AppLayout v-else title="Jadual Sistem Pegawai Bertugas">
-        <div class="bg-white shadow-sm rounded-2xl border border-gray-100 p-6">
+        <div class="kad-kaca p-6">
             <div class="flex items-center gap-2 mb-4">
                 <div class="w-2 h-6 bg-purple-600 rounded-full"></div>
                 <h3 class="text-base font-bold text-gray-800 uppercase">Jadual Tugasan Anda</h3>
@@ -32,7 +34,7 @@ const isMingguan = (jadual) => (jadual.jenis ?? 'harian').toLowerCase() === 'min
             <div class="overflow-x-auto border border-gray-200 rounded-lg">
                 <table class="w-full text-left border-collapse">
                     <thead>
-                        <tr class="border-b border-gray-200 text-xs text-gray-600 uppercase bg-gray-100/50">
+                        <tr class="border-b border-gray-200 text-xs text-gray-600 uppercase bg-white/40">
                             <th class="p-3 w-32">Tarikh</th>
                             <th class="p-3">Jenis</th>
                             <th class="p-3">Bahagian / Aras</th>
@@ -43,7 +45,7 @@ const isMingguan = (jadual) => (jadual.jenis ?? 'harian').toLowerCase() === 'min
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-100 text-sm">
-                        <tr v-for="jadual in jaduals.data" :key="jadual.id" class="hover:bg-gray-50">
+                        <tr v-for="jadual in jaduals.data" :key="jadual.id" class="hover:bg-white/40">
                             <td class="p-3 font-semibold">{{ formatTarikh(jadual.tarikh) }}</td>
                             <td class="p-3">
                                 <span v-if="isMingguan(jadual)" class="px-2.5 py-1 text-[10px] font-bold text-emerald-700 bg-emerald-100 rounded-full uppercase tracking-wider">Mingguan</span>
@@ -52,7 +54,11 @@ const isMingguan = (jadual) => (jadual.jenis ?? 'harian').toLowerCase() === 'min
                             <td class="p-3">{{ jadual.bahagian?.kod_bahagian ?? '-' }} <span class="text-gray-400">|</span> Aras {{ jadual.aras }}</td>
                             <td class="p-3 font-bold text-gray-800">{{ jadual.pegawai?.name ?? '-' }}</td>
                             <td class="p-3 text-gray-600">{{ jadual.no_telefon ?? '-' }}</td>
-                            <td class="p-3 text-gray-500">{{ jadual.pegawai_ganti?.name ?? '-' }}</td>
+                            <td class="p-3 text-gray-500 align-top">
+                                <p>{{ jadual.pegawai_ganti?.name ?? '-' }}</p>
+                                <PilihPengganti v-if="jadual.boleh_pilih_pengganti" class="mt-1" :jadual-id="jadual.id"
+                                    :calon="calonPengganti[jadual.bahagian_id] ?? []" :semasa="jadual.pegawai_ganti?.name ?? null" />
+                            </td>
                             <td class="p-3 text-center">
                                 <span v-if="jadual.laporan?.status_pengesahan === 'selesai'"
                                     class="inline-flex px-3 py-1.5 text-xs font-bold text-green-700 bg-green-100 border border-green-300 rounded-full">

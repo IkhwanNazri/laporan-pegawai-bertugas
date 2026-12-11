@@ -30,10 +30,14 @@ class User extends Authenticatable
      */
     protected $fillable = [
         'name',
+        'avatar',
         'no_ic',
         'password',
         'bahagian_id',
+        'aras',
         'role',
+        'susunan_papan',
+        'tetapan_peringatan',
         'diaktifkan_pada',
         'kata_laluan_ditukar_pada',
         'kata_laluan_tamat_pada',
@@ -65,6 +69,47 @@ class User extends Authenticatable
      *
      * @return array<string, string>
      */
+    /**
+     * Bahagian yang boleh diurus oleh pengguna ini.
+     * PKA: hanya bahagian di aras sendiri (kosong jika aras belum ditetapkan).
+     * Peranan lain: null (tiada sekatan).
+     */
+    public function suratLantikan()
+    {
+        return $this->hasMany(SuratLantikan::class);
+    }
+
+    /** Kad tersuai papan pemuka (Tetapan) */
+    public function kadPapan()
+    {
+        return $this->hasMany(KadPapan::class);
+    }
+
+    /** Peranan yang ada menu Tetapan, kad tersuai & kad aktiviti di sidebar */
+    public function bolehTetapan(): bool
+    {
+        return in_array($this->role, ['pegawai_keselamatan_aras', 'admin'], true);
+    }
+
+    /** Tetapan peringatan automatik PKA (digabung dengan nilai lalai) */
+    public const PERINGATAN_LALAI = ['aktif' => false, 'hari_sebelum' => 1, 'masa' => '16:00', 'terakhir' => null];
+
+    public function peringatanAuto(): array
+    {
+        return array_merge(self::PERINGATAN_LALAI, $this->tetapan_peringatan ?? []);
+    }
+
+    public function bahagianIdsDiurus(): ?array
+    {
+        if ($this->role !== 'pegawai_keselamatan_aras') {
+            return null;
+        }
+
+        return $this->aras
+            ? Bahagian::where('aras', $this->aras)->pluck('id')->all()
+            : [];
+    }
+
     protected function casts(): array
     {
         return [
@@ -74,6 +119,8 @@ class User extends Authenticatable
             'kata_laluan_ditukar_pada' => 'datetime',
             'kata_laluan_tamat_pada' => 'datetime',
             'kata_laluan_dijana' => 'boolean',
+            'susunan_papan' => 'array',
+            'tetapan_peringatan' => 'array',
             'wajib_tukar_kata_laluan' => 'boolean',
         ];
     }
@@ -177,6 +224,12 @@ class User extends Authenticatable
     public function emailRasmi(): ?string
     {
         return $this->personel?->email ?: $this->email;
+    }
+
+    /** Notifikasi e-mel (saluran 'mail') dihantar ke e-mel rasmi, bukan users.email yang mungkin kosong */
+    public function routeNotificationForMail($notification = null): ?string
+    {
+        return $this->emailRasmi();
     }
 
     /**

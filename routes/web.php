@@ -12,6 +12,8 @@ use App\Http\Controllers\LaporanPkaController;
 use App\Http\Controllers\Admin\BahagianController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\LantikanController;
+use App\Http\Controllers\SuratLantikanController;
+use App\Http\Controllers\Admin\TemplatSuratController;
 use App\Http\Controllers\Admin\LogAuditController;
 use App\Http\Controllers\JadualUserController;
 use App\Http\Controllers\EmailController;
@@ -27,12 +29,16 @@ Route::get('/', function () {
     return redirect()->route('login');
 });
 
+Route::post('/dashboard/susunan', [\App\Http\Controllers\DashboardController::class, 'simpanSusunan'])
+    ->middleware('auth')->name('dashboard.susunan');
+
 Route::get('/dashboard', [\App\Http\Controllers\DashboardController::class, 'index'])
     ->middleware(['auth', 'verified'])->name('dashboard');
 
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
+    Route::patch('/profile/avatar', [ProfileController::class, 'updateAvatar'])->name('profile.avatar');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
 
     // Pengurusan jadual hanya untuk PKA: lihat kumpulan /pka di bawah
@@ -54,6 +60,7 @@ Route::middleware(['auth', 'role:pegawai_bertugas'])
         Route::get('/laporan/laporanb', [LaporanUserController::class, 'laporanb'])->name('laporan.laporanb');
         Route::get('/laporan/mobile', [LaporanUserController::class, 'mobile'])->name('laporan.mobile');
         Route::get('/jadual', [JadualUserController::class, 'index'])->name('jadual.index');
+        Route::patch('/jadual/{id}/pengganti', [JadualUserController::class, 'pilihPengganti'])->name('jadual.pengganti');
 
         // Peti masuk e-mel
         Route::get('/email', [EmailController::class, 'indexUser'])->name('email.index');
@@ -104,6 +111,9 @@ Route::middleware(['auth', 'role:pegawai_keselamatan_aras'])
 
         // view laporan
         Route::get('/laporan', [LaporanPkaController::class, 'index'])->name('laporan.index');
+        Route::post('/laporan/bulk-delete', [LaporanPkaController::class, 'bulkDelete'])->name('laporan.bulk-delete');
+        Route::patch('/laporan/{id}', [LaporanPkaController::class, 'update'])->name('laporan.update');
+        Route::delete('/laporan/{id}', [LaporanPkaController::class, 'destroy'])->name('laporan.destroy');
 
 
         // Pengesahan Laporan PKA
@@ -129,6 +139,9 @@ Route::middleware(['auth', 'role:penolong_pegawai_keselamatan_jabatan'])
         Route::get('/pengesahan', [PpkjPengesahanController::class, 'index'])->name('pengesahan.index');
         Route::post('/pengesahan/{id}', [PpkjPengesahanController::class, 'sahkan'])->name('pengesahan.sahkan');
 
+
+        Route::get('/isu', [PpkjPengesahanController::class, 'index'])->name('isu.index');
+
 });
 
 
@@ -143,23 +156,31 @@ Route::middleware(['auth', 'role:superadmin'])
     ->name('admin.')  // Route akan jadi admin.pengguna.index
     ->group(function () {
 
-        Route::post('/pengguna/{pengguna}/reset-kata-laluan', [UserController::class, 'resetKataLaluan'])->name('pengguna.reset-kata-laluan');
-        Route::resource('pengguna', UserController::class);
-        Route::resource('bahagian', BahagianController::class);
 
         // Jejak audit (baca sahaja)
         Route::get('/log-audit', [LogAuditController::class, 'index'])->name('log-audit.index');
+
+        // Papan nota tugasan (sticky note)
+        Route::get('/nota-tugasan', [\App\Http\Controllers\Admin\NotaTugasanController::class, 'index'])->name('nota-tugasan.index');
+        Route::post('/nota-tugasan', [\App\Http\Controllers\Admin\NotaTugasanController::class, 'store'])->name('nota-tugasan.store');
+        Route::patch('/nota-tugasan/{nota}', [\App\Http\Controllers\Admin\NotaTugasanController::class, 'update'])->name('nota-tugasan.update');
+        Route::delete('/nota-tugasan/{nota}', [\App\Http\Controllers\Admin\NotaTugasanController::class, 'destroy'])->name('nota-tugasan.destroy');
 
 
 });
 
 // ==========================================
-// 5. LANTIKAN: Superadmin (PPKJ & PKA), Admin (PKA sahaja: disemak dalam LantikanController)
+// 5. PENGGUNA & LANTIKAN: Superadmin dan Admin (PPKJ & PKA)
 // ==========================================
 Route::middleware(['auth', 'role:superadmin,admin'])
     ->prefix('admin')
     ->name('admin.')
     ->group(function () {
+        Route::post('/pengguna/{pengguna}/reset-kata-laluan', [UserController::class, 'resetKataLaluan'])->name('pengguna.reset-kata-laluan');
+        Route::patch('/pengguna/{pengguna}/peranan', [UserController::class, 'tukarPeranan'])->name('pengguna.peranan');
+        Route::resource('pengguna', UserController::class)->only(['index', 'create', 'store', 'destroy']);
+        Route::resource('bahagian', BahagianController::class)->only(['index', 'store', 'update', 'destroy']);
+
         // Pengecualian manual daripada jadual & laporan (halaman Lantikan)
         Route::post('/pengecualian', [LantikanController::class, 'kecualikan'])->name('pengecualian.store');
         Route::delete('/pengecualian/{nokp}', [LantikanController::class, 'batalKecuali'])->name('pengecualian.destroy');
@@ -174,7 +195,51 @@ Route::middleware(['auth', 'role:superadmin,admin'])
                 Route::post('/', 'store')->name('store');
                 Route::delete('/{user}', 'destroy')->name('destroy');
             });
+
+        // Surat lantikan: Admin muat naik untuk pemegang lantikan
+        Route::post('/lantikan/{jenis}/{user}/surat', [SuratLantikanController::class, 'muatNaikLantikan'])
+            ->whereIn('jenis', array_keys(LantikanController::JENIS))
+            ->name('lantikan.surat');
+        Route::post('/lantikan/{jenis}/{user}/surat/jana', [SuratLantikanController::class, 'janaDariTemplat'])
+            ->whereIn('jenis', array_keys(LantikanController::JENIS))
+            ->name('lantikan.surat.jana');
+        Route::delete('/lantikan/{jenis}/{user}/surat', [SuratLantikanController::class, 'padamLantikan'])
+            ->whereIn('jenis', array_keys(LantikanController::JENIS))
+            ->name('lantikan.surat.padam');
+        Route::get('/lantikan/{jenis}/{user}/surat/pratonton', [SuratLantikanController::class, 'pratontonPegawai'])
+            ->whereIn('jenis', array_keys(LantikanController::JENIS))
+            ->name('lantikan.surat.pratonton');
+
+        // Templat surat lantikan (CMS)
+        Route::patch('/surat-lantikan/{templat}/aktifkan', [TemplatSuratController::class, 'aktifkan'])->name('surat-lantikan.aktifkan');
+        Route::get('/surat-lantikan/{templat}/pratonton', [TemplatSuratController::class, 'pratonton'])->name('surat-lantikan.pratonton');
+        Route::resource('surat-lantikan', TemplatSuratController::class)
+            ->parameters(['surat-lantikan' => 'templat'])->except(['show']);
 });
+
+// Tetapan (PKA & Admin): profil, kad tersuai papan pemuka, peringatan automatik
+Route::middleware(['auth', 'role:pegawai_keselamatan_aras,admin'])
+    ->prefix('tetapan')->name('tetapan.')
+    ->controller(\App\Http\Controllers\TetapanController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::post('/kad', 'store')->name('kad.store');
+        Route::patch('/kad/{kad}', 'update')->name('kad.update');
+        Route::delete('/kad/{kad}', 'destroy')->name('kad.destroy');
+        Route::patch('/peringatan', 'simpanPeringatan')->name('peringatan');
+    });
+
+// Surat lantikan: PKA / PPKJ lihat & muat naik pengesahan; muat turun (Admin atau pemilik)
+Route::middleware(['auth', 'role:pegawai_keselamatan_aras,penolong_pegawai_keselamatan_jabatan'])
+    ->controller(SuratLantikanController::class)->group(function () {
+        Route::get('/surat-lantikan', 'index')->name('surat-lantikan.index');
+        Route::post('/surat-lantikan/{surat}/pengesahan', 'muatNaikPengesahan')->name('surat-lantikan.pengesahan');
+        Route::post('/surat-lantikan/{surat}/hantar', 'hantarKeAdmin')->name('surat-lantikan.hantar');
+        Route::post('/surat-lantikan/{surat}/tandatangan', 'tandatanganAuto')->name('surat-lantikan.tandatangan');
+    });
+Route::middleware('auth')->get('/surat-lantikan/{surat}/muat-turun/{fail}', [SuratLantikanController::class, 'muatTurun'])
+    ->name('surat-lantikan.muat-turun');
+Route::middleware('auth')->get('/surat-lantikan/{surat}/lihat/{fail}', [SuratLantikanController::class, 'lihat'])
+    ->name('surat-lantikan.lihat');
 
 // Peti masuk e-mel (PKA & peranan lain). Pegawai Bertugas guna /user/email.
 Route::middleware('auth')->controller(EmailController::class)->group(function () {

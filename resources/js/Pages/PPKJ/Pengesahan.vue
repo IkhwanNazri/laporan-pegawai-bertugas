@@ -19,18 +19,18 @@ const sahkan = (id) => ulasanForm(id).post(`/ppkj/pengesahan/${id}`, { preserveS
 
 <template>
     <AppLayout title="Semakan Akhir PPKJ (Bahagian C)">
-        <div class="bg-white shadow-sm rounded-2xl border border-gray-100 p-6">
+        <div class="kad-kaca p-6">
             <div class="overflow-x-auto">
                 <table class="w-full text-left border-collapse">
                     <thead>
-                        <tr class="border-b border-gray-200 text-sm text-gray-500 uppercase bg-gray-50">
+                        <tr class="border-b border-gray-200 text-sm text-gray-500 uppercase bg-white/40">
                             <th class="p-3">Maklumat Laporan</th>
                             <th class="p-3">Ulasan Pegawai</th>
                             <th class="p-3 w-1/3">Tindakan / Ulasan PPKJ (Bahagian C)</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-100 text-sm">
-                        <tr v-for="l in laporans.data" :key="l.id" class="hover:bg-gray-50 align-top">
+                        <tr v-for="l in laporans.data" :key="l.id" class="hover:bg-white/50 align-top">
                             <td class="p-3">
                                 <p class="font-bold text-purple-900 mb-1">{{ l.kod_laporan }}</p>
                                 <p class="text-gray-600">Tarikh: <span class="font-semibold">{{ formatTarikh(l.jadual?.tarikh) }}</span></p>
@@ -52,7 +52,7 @@ const sahkan = (id) => ulasanForm(id).post(`/ppkj/pengesahan/${id}`, { preserveS
                                         Sahkan Laporan
                                     </button>
                                 </form>
-                                <div v-else class="text-xs text-gray-700 bg-gray-50 p-2 rounded border">
+                                <div v-else class="text-xs text-gray-700 bg-white/40 p-2 rounded border">
                                     <p class="font-semibold text-gray-500">Ulasan PPKJ:</p>
                                     <p class="italic">"{{ l.ulasan_ppkj }}"</p>
                                     <span class="text-green-600 font-bold text-[10px]">✓ Laporan Telah Disahkan</span>

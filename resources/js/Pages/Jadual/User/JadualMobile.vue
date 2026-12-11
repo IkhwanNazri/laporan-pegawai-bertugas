@@ -9,9 +9,11 @@ import { computed, ref } from 'vue'
 import BottomSheet from '../../Components/BottomSheet.vue'
 import HiasanBawah from '../../Components/HiasanBawah.vue'
 import MobileBottomNav from '../../Components/MobileBottomNav.vue'
+import PilihPengganti from './PilihPengganti.vue'
 
 const props = defineProps({
     senarai: { type: Array, default: () => [] },
+    calonPengganti: { type: Object, default: () => ({}) },
 })
 
 // ---------------- Tarikh ----------------
@@ -276,6 +278,9 @@ const bukaJadual = (j) => { dipilih.value = { tajuk: julatJadual(j), jadual: [j]
                         </div>
                     </div>
                 </dl>
+
+                <PilihPengganti v-if="j.boleh_pilih_pengganti" mobile :jadual-id="j.id"
+                    :calon="calonPengganti[j.bahagian_id] ?? []" :semasa="j.pegawai_ganti" />
 
                 <p v-if="statusLaporan(j)"
                     :class="['rounded-xl px-3 py-2 text-center text-[13px] font-semibold', statusLaporan(j).kelas]">

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\ppkj;
 use App\Http\Controllers\Controller;
 use App\Models\LaporanBertugas;
 use App\Notifications\UserInboxNotification;
+use App\Services\MaklumanLaporan;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -47,6 +48,14 @@ class PengesahanController extends Controller
             $laporan,
             'Laporan Disahkan oleh PPKJ',
             "Laporan {$laporan->kod_laporan} telah disahkan oleh PPKJ. Ulasan: {$request->ulasan_ppkj}",
+            'disahkan',
+        );
+
+        // Lampiran D langkah 8: PPKJ memulangkan laporan kepada PKA untuk tindakan
+        MaklumanLaporan::kePka(
+            $laporan,
+            'Laporan Disahkan oleh PPKJ',
+            "Laporan {$laporan->kod_laporan} telah disahkan oleh PPKJ dan dipulangkan kepada anda. Ulasan PPKJ: {$request->ulasan_ppkj}. Sila semak ulasan dan tetapkan tindakan (Sudah / Belum Bertindak).",
             'disahkan',
         );
 

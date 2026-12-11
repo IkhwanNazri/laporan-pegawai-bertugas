@@ -29,6 +29,10 @@ const warnaTindakan = {
     hantar_emel: 'bg-purple-100 text-purple-700',
     lantik: 'bg-amber-100 text-amber-700',
     gugur_lantikan: 'bg-amber-100 text-amber-700',
+    tukar_peranan: 'bg-blue-100 text-blue-700',
+    muat_naik_surat: 'bg-purple-100 text-purple-700',
+    sahkan_surat: 'bg-green-100 text-green-700',
+    pilih_pengganti: 'bg-teal-100 text-teal-700',
 }
 
 const kolum = (log) => [...new Set([...Object.keys(log.nilai_lama ?? {}), ...Object.keys(log.nilai_baru ?? {})])]
@@ -41,7 +45,7 @@ const input = 'mt-1 block w-full rounded-lg border-gray-300 text-sm shadow-sm fo
     <AppLayout title="Log Audit">
         <p class="text-sm text-gray-500 -mt-2">Rekod tindakan pengguna dalam sistem. Log hanya boleh dibaca dan tidak boleh diubah atau dipadam.</p>
 
-        <form @submit.prevent="cari" class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 grid grid-cols-2 md:grid-cols-6 gap-3 items-end">
+        <form @submit.prevent="cari" class="kad-kaca p-4 grid grid-cols-2 md:grid-cols-6 gap-3 items-end">
             <div>
                 <label class="text-xs font-medium text-gray-600">Dari</label>
                 <input v-model="borang.dari" type="date" :class="input">
@@ -74,10 +78,10 @@ const input = 'mt-1 block w-full rounded-lg border-gray-300 text-sm shadow-sm fo
             </div>
         </form>
 
-        <div class="bg-white shadow-sm rounded-2xl border border-gray-100 p-4 md:p-6 overflow-x-auto">
+        <div class="kad-kaca p-4 md:p-6 overflow-x-auto">
             <table class="w-full text-left border-collapse min-w-[720px]">
                 <thead>
-                    <tr class="border-b border-gray-200 text-xs text-gray-500 uppercase bg-gray-50">
+                    <tr class="border-b border-gray-200 text-xs text-gray-500 uppercase bg-white/40">
                         <th class="p-3 whitespace-nowrap">Masa</th>
                         <th class="p-3">Pengguna</th>
                         <th class="p-3">Modul</th>
@@ -88,7 +92,7 @@ const input = 'mt-1 block w-full rounded-lg border-gray-300 text-sm shadow-sm fo
                 </thead>
                 <tbody class="text-sm">
                     <template v-for="log in logs.data" :key="log.id">
-                        <tr @click="togol(log.id)" class="border-b border-gray-100 hover:bg-gray-50 cursor-pointer align-top">
+                        <tr @click="togol(log.id)" class="border-b border-gray-100 hover:bg-white/50 cursor-pointer align-top">
                             <td class="p-3 whitespace-nowrap text-gray-600 tabular-nums">{{ log.masa }}</td>
                             <td class="p-3">
                                 <div class="font-semibold text-gray-900">{{ log.nama_pengguna }}</div>

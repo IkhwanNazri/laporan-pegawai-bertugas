@@ -26,12 +26,21 @@ class Jadual extends Model
 
     protected $fillable = [
         'bahagian_id', 'user_id', 'tarikh', 'aras', 'pegawai_ganti_id', 'no_telefon','jenis','tarikh_mula','tarikh_tamat',
-        'emel_status', 'emel_dihantar_ke', 'emel_dihantar_pada', 'emel_bilangan',
+        'emel_status', 'emel_dihantar_ke', 'emel_dihantar_pada', 'emel_bilangan', 'peringatan_auto_pada',
     ];
 
     protected $casts = [
         'emel_dihantar_pada' => 'datetime',
+        'peringatan_auto_pada' => 'datetime',
     ];
+
+    /** PKA: hanya jadual bagi bahagian di aras sendiri. Peranan lain: semua. */
+    public function scopeSkopPka($query)
+    {
+        $ids = auth()->user()?->bahagianIdsDiurus();
+
+        return $ids === null ? $query : $query->whereIn('bahagian_id', $ids);
+    }
 
     public function bahagian()
     {

@@ -1,10 +1,11 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { useForm, usePage } from '@inertiajs/vue3'
+import { router, useForm, usePage } from '@inertiajs/vue3'
 import AppLayout from '../../Layouts/AppLayout.vue'
 import MobileBottomNav from '../Components/MobileBottomNav.vue'
 import HiasanBawah from '../Components/HiasanBawah.vue'
 import ButangMata from '../Components/ButangMata.vue'
+import KandunganProfil from './KandunganProfil.vue'
 import { useIsMobile } from '../../composables/useIsMobile.js'
 
 const props = defineProps({ user: Object, status: String })
@@ -18,7 +19,6 @@ const labelPeranan = computed(() => (props.user?.role ?? '').replace(/_/g, ' '))
 const sejak = computed(() => props.user?.created_at
     ? new Date(props.user.created_at).toLocaleDateString('ms-MY', { month: 'long', year: 'numeric' })
     : null)
-const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? ''
 
 const profil = useForm({ name: props.user.name, no_ic: props.user.no_ic })
 const simpanProfil = () => profil.patch('/profile', { preserveScroll: true })
@@ -38,12 +38,12 @@ const simpanKataLaluan = () =>
         onSuccess: () => kataLaluan.reset(),
     })
 
-const sahPadam = ref(false)
-const padam = useForm({ password: '' })
-const padamAkaun = () => padam.delete('/profile', { errorBag: 'userDeletion', preserveScroll: true })
 
-const input = 'mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:border-purple-500 focus:ring-purple-500'
-const kad = 'p-6 bg-white shadow-sm rounded-2xl border border-gray-100'
+
+
+
+
+
 </script>
 
 <template>
@@ -155,8 +155,7 @@ const kad = 'p-6 bg-white shadow-sm rounded-2xl border border-gray-100'
         </form>
 
         <!-- Log keluar -->
-        <form action="/logout" method="POST" class="mt-3">
-            <input type="hidden" name="_token" :value="csrfToken">
+        <form @submit.prevent="router.post('/logout')" class="mt-3">
             <button
                 class="flex h-14 w-full items-center justify-center gap-2 rounded-[28px] bg-red-500 text-[15px] font-semibold text-white shadow-[0_6px_20px_rgba(27,58,107,0.06)] transition active:scale-[0.98]">
                 <font-awesome-icon icon="arrow-right-from-bracket" /> Log keluar
@@ -189,94 +188,19 @@ const kad = 'p-6 bg-white shadow-sm rounded-2xl border border-gray-100'
         <MobileBottomNav aktif="profil" />
     </div>
 
-    <!-- ================= DESKTOP / peranan lain ================= -->
+
+    <!-- ================= DESKTOP / peranan lain: reka bentuk sama seperti mobile ================= -->
     <AppLayout v-else title="Profil">
-        <!-- MAKLUMAT PROFIL -->
-        <section :class="kad">
-            <h2 class="text-lg font-medium text-gray-900">Maklumat Profil</h2>
-            <p class="mt-1 text-sm text-gray-600">Kemas kini nama dan no. kad pengenalan anda.</p>
+        <div class="mx-auto w-full max-w-5xl text-[#0e1e3b]">
+            <!-- Tajuk besar + teks hantu di belakang -->
+            <header class="relative overflow-hidden px-1 pt-2">
+                <span aria-hidden="true"
+                    class="pointer-events-none absolute right-0 -top-2 select-none text-[140px] font-extrabold leading-none tracking-[-0.05em] text-[#0e1e3b]/[0.04]">Profil</span>
+                <h1 class="relative text-[48px] font-semibold leading-none tracking-[-0.04em]">Profil</h1>
+                <p class="relative mt-2 text-[13px] text-[#5a6a85]">V1.0 - Sistem Pegawai Bertugas</p>
+            </header>
 
-            <form @submit.prevent="simpanProfil" class="mt-6 space-y-4 max-w-xl">
-                <div>
-                    <label class="block text-sm font-medium text-gray-700">Nama</label>
-                    <input v-model="profil.name" type="text" :class="input" required>
-                    <p v-if="profil.errors.name" class="text-xs text-red-600 mt-1">{{ profil.errors.name }}</p>
-                </div>
-                <div>
-                    <label class="block text-sm font-medium text-gray-700">No. Kad Pengenalan</label>
-                    <input v-model="profil.no_ic" type="text" :class="input" required>
-                    <p v-if="profil.errors.no_ic" class="text-xs text-red-600 mt-1">{{ profil.errors.no_ic }}</p>
-                </div>
-                <div class="flex items-center gap-4">
-                    <button :disabled="profil.processing"
-                        class="px-4 py-2 bg-purple-900 text-white rounded-lg text-sm hover:bg-purple-800 disabled:opacity-50">Simpan</button>
-                    <span v-if="profil.recentlySuccessful" class="text-sm text-gray-600">Disimpan.</span>
-                </div>
-            </form>
-        </section>
-
-        <!-- KATA LALUAN -->
-        <section :class="kad">
-            <h2 class="text-lg font-medium text-gray-900">Tukar Kata Laluan</h2>
-            <p class="mt-1 text-sm text-gray-600">Gunakan kata laluan yang panjang dan sukar diteka.</p>
-
-            <form @submit.prevent="simpanKataLaluan" class="mt-6 space-y-4 max-w-xl">
-                <div v-if="perluKataLaluanSemasa">
-                    <label class="block text-sm font-medium text-gray-700">Kata Laluan Semasa</label>
-                    <div class="relative">
-                        <input v-model="kataLaluan.current_password" :type="tunjuk.semasa ? 'text' : 'password'" autocomplete="current-password"
-                            :class="[input, 'pr-10']">
-                        <span class="absolute right-2 top-1/2 -translate-y-1/2 pt-1"><ButangMata :tunjuk="tunjuk.semasa" @togol="tunjuk.semasa = !tunjuk.semasa" /></span>
-                    </div>
-                    <p v-if="kataLaluan.errors.current_password" class="text-xs text-red-600 mt-1">{{
-                        kataLaluan.errors.current_password }}</p>
-                </div>
-                <div>
-                    <label class="block text-sm font-medium text-gray-700">Kata Laluan Baharu</label>
-                    <div class="relative">
-                        <input v-model="kataLaluan.password" :type="tunjuk.baharu ? 'text' : 'password'" autocomplete="new-password" :class="[input, 'pr-10']">
-                        <span class="absolute right-2 top-1/2 -translate-y-1/2 pt-1"><ButangMata :tunjuk="tunjuk.baharu" @togol="tunjuk.baharu = !tunjuk.baharu" /></span>
-                    </div>
-                    <p v-if="kataLaluan.errors.password" class="text-xs text-red-600 mt-1">{{ kataLaluan.errors.password
-                    }}
-                    </p>
-                </div>
-                <div>
-                    <label class="block text-sm font-medium text-gray-700">Sahkan Kata Laluan</label>
-                    <div class="relative">
-                        <input v-model="kataLaluan.password_confirmation" :type="tunjuk.sahkan ? 'text' : 'password'" autocomplete="new-password"
-                            :class="[input, 'pr-10']">
-                        <span class="absolute right-2 top-1/2 -translate-y-1/2 pt-1"><ButangMata :tunjuk="tunjuk.sahkan" @togol="tunjuk.sahkan = !tunjuk.sahkan" /></span>
-                    </div>
-                </div>
-                <div class="flex items-center gap-4">
-                    <button :disabled="kataLaluan.processing"
-                        class="px-4 py-2 bg-purple-900 text-white rounded-lg text-sm hover:bg-purple-800 disabled:opacity-50">Simpan</button>
-                    <span v-if="kataLaluan.recentlySuccessful" class="text-sm text-gray-600">Disimpan.</span>
-                </div>
-            </form>
-        </section>
-
-        <!-- PADAM AKAUN -->
-        <section :class="kad">
-            <h2 class="text-lg font-medium text-gray-900">Padam Akaun</h2>
-            <p class="mt-1 text-sm text-gray-600">Semua data akaun akan dipadam secara kekal.</p>
-
-            <button v-if="!sahPadam" @click="sahPadam = true"
-                class="mt-4 px-4 py-2 bg-red-600 text-white rounded-lg text-sm hover:bg-red-700">Padam Akaun</button>
-
-            <form v-else @submit.prevent="padamAkaun" class="mt-4 space-y-3 max-w-xl">
-                <p class="text-sm text-gray-700">Masukkan kata laluan untuk sahkan pemadaman akaun.</p>
-                <input v-model="padam.password" type="password" placeholder="Kata laluan" :class="input" required>
-                <p v-if="padam.errors.password" class="text-xs text-red-600">{{ padam.errors.password }}</p>
-                <div class="flex gap-2">
-                    <button type="button" @click="sahPadam = false; padam.reset()"
-                        class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg text-sm">Batal</button>
-                    <button :disabled="padam.processing"
-                        class="px-4 py-2 bg-red-600 text-white rounded-lg text-sm hover:bg-red-700 disabled:opacity-50">Sahkan
-                        Padam</button>
-                </div>
-            </form>
-        </section>
+            <KandunganProfil :user="user" class="mt-6" />
+        </div>
     </AppLayout>
 </template>

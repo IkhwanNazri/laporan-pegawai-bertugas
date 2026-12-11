@@ -51,7 +51,6 @@ const hariJam = computed(() => sekarang.value.toLocaleDateString('ms-MY', { week
 const tarikhJam = computed(() => sekarang.value.toLocaleDateString('ms-MY', { day: 'numeric', month: 'short', year: 'numeric' }))
 
 const namaPendek = computed(() => props.user?.name?.split(' ').slice(0, 2).join(' ') ?? 'Pengguna')
-const inisial = computed(() => props.user?.name?.charAt(0)?.toUpperCase() ?? 'U')
 
 const hariIni = new Date()
 hariIni.setHours(0, 0, 0, 0)
@@ -203,10 +202,6 @@ const kadTugas = computed(() => {
         <!-- HEADER -->
         <header class="relative flex items-center justify-between px-5 pt-[max(env(safe-area-inset-top),20px)]">
             <a href="/profile" class="flex min-w-0 items-center gap-3">
-                <span
-                    class="grid size-11 shrink-0 place-items-center rounded-full bg-gradient-to-br from-blue-600 to-violet-800 text-[16px] font-bold text-white ring-2 ring-white shadow-md">
-                    {{ inisial }}
-                </span>
                 <span class="min-w-0">
                     <span class="block text-[12px] text-white">Selamat bertugas,</span>
                     <span class="block truncate text-[15px] font-semibold text-white">{{ namaPendek }}</span>
@@ -279,7 +274,7 @@ const kadTugas = computed(() => {
                         {{ kadTugas.butang.label }}
                     </a>
                     <p v-else
-                        class="relative mt-5 flex h-12 items-center justify-center gap-2 rounded-2xl bg-white/25 text-[15px] font-semibold ring-1 ring-white/50 backdrop-blur-md">
+                        class="relative mt-5 flex h-12 items-center justify-center gap-2 rounded-2xl bg-white/25 text-[15px] font-semibold ring-1 ring-white/50">
                         <font-awesome-icon icon="circle-check" /> Laporan Dihantar
                     </p>
                 </article>
@@ -297,7 +292,7 @@ const kadTugas = computed(() => {
 
                 <!-- Tutup kad (tidak membuka pautan) -->
                 <button type="button" @click.prevent.stop="tutupAmaran" aria-label="Tutup amaran"
-                    class="absolute right-2.5 top-2.5 z-10 flex h-7 w-7 items-center justify-center rounded-full bg-white/20 ring-1 ring-white/40 backdrop-blur-md active:scale-90 transition">
+                    class="absolute right-2.5 top-2.5 z-10 flex h-7 w-7 items-center justify-center rounded-full bg-white/20 ring-1 ring-white/40 active:scale-90 transition">
                     <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
                         <path d="M6 6l12 12M18 6L6 18" />
                     </svg>
@@ -305,7 +300,7 @@ const kadTugas = computed(() => {
 
                 <div class="relative min-w-0 flex-1">
                     <span
-                        class="inline-flex items-center gap-1.5 rounded-full bg-white/25 px-2.5 py-1 text-[11px] font-semibold ring-1 ring-white/40 backdrop-blur-md">
+                        class="inline-flex items-center gap-1.5 rounded-full bg-white/25 px-2.5 py-1 text-[11px] font-semibold ring-1 ring-white/40">
                         <font-awesome-icon icon="triangle-exclamation" class="text-[12px]" /> Keselamatan akaun
                     </span>
                     <p class="mt-2 text-[17px] font-semibold leading-tight">{{ amaranKataLaluan.tajuk }}</p>
@@ -336,7 +331,7 @@ const kadTugas = computed(() => {
                         class="pointer-events-none absolute -bottom-5 -right-7 w-[124px] object-contain drop-shadow-[0_10px_14px_rgba(0,0,0,0.18)]">
 
                     <span
-                        class="relative inline-flex w-fit items-center gap-1.5 rounded-full bg-white/25 px-2.5 py-1 text-[11px] font-semibold ring-1 ring-white/40 backdrop-blur-md">
+                        class="relative inline-flex w-fit items-center gap-1.5 rounded-full bg-white/25 px-2.5 py-1 text-[11px] font-semibold ring-1 ring-white/40">
                         <font-awesome-icon :icon="kadStatus.ikon" class="text-[15px]" />
                         {{ kadStatus.lencana }}
                     </span>

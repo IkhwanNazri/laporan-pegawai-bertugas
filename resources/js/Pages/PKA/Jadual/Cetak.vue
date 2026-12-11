@@ -55,7 +55,7 @@ const pilih = 'block w-full rounded-lg border-gray-300 text-sm shadow-sm focus:b
                 </div>
             </div>
 
-            <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+            <div class="kad-kaca overflow-hidden">
                 <div class="px-5 py-4 border-b border-gray-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                     <div>
                         <label class="block text-xs font-semibold text-gray-500 mb-1">Bulan</label>

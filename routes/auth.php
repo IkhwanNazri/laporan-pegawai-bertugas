@@ -66,3 +66,7 @@ Route::middleware('auth')->group(function () {
     Route::post('logout', [AuthenticatedSessionController::class, 'destroy'])
         ->name('logout');
 });
+
+// Buka /logout terus (muat semula / bookmark / sesi tamat): jangan papar ralat 405.
+// Log keluar tetap perlu POST (elak log keluar paksa melalui pautan).
+Route::get('logout', fn () => redirect(auth()->check() ? '/dashboard' : '/login'));

@@ -71,6 +71,22 @@ class HandleInertiaRequests extends Middleware
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),
             ],
+            // Kad "Aktiviti saya" di sidebar (PKA & Admin): log audit akaun sendiri
+            'aktivitiSaya' => function () use ($request) {
+                $user = $request->user();
+                if (! $user?->bolehTetapan()) {
+                    return null;
+                }
+
+                return \App\Models\LogAudit::where('user_id', $user->id)
+                    ->whereNotIn('tindakan', ['log_masuk_gagal'])
+                    ->latest('created_at')->take(2)->get(['tindakan', 'modul', 'keterangan', 'created_at'])
+                    ->map(fn ($l) => [
+                        'tindakan' => \App\Models\LogAudit::LABEL_TINDAKAN[$l->tindakan] ?? $l->tindakan,
+                        'keterangan' => \Illuminate\Support\Str::limit((string) ($l->keterangan ?? ''), 70),
+                        'masa' => $l->created_at?->locale('ms')->diffForHumans(),
+                    ]);
+            },
             'notifications' => fn () => $request->user()?->unreadNotifications()->latest()->take(10)->get() ?? [],
             'unreadCount' => fn () => $request->user()?->unreadNotifications()->count() ?? 0,
         ];

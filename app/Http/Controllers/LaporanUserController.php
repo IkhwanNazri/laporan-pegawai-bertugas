@@ -6,6 +6,7 @@ use App\Models\LaporanBertugas;
 use App\Models\Jadual;
 use App\Models\User;
 use App\Notifications\PkaSystemNotification;
+use App\Services\MaklumanLaporan;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Illuminate\Support\Facades\Auth;
@@ -195,20 +196,17 @@ class LaporanUserController extends Controller
 
             );
 
-        // Maklumkan PKA jika pegawai terakhir ditetapkan (pengesahan akan ditambah kemudian)
-        if ($request->filled('nama_pegawai_terakhir')) {
-            $namaUser = Auth::user()->name;
-            foreach (User::where('role', 'pegawai_keselamatan_aras')->get() as $pka) {
-                $pka->notify(new PkaSystemNotification(
-                    'Pegawai Terakhir Ditetapkan',
-                    'Pegawai ' . $namaUser . ' menetapkan ' . $request->nama_pegawai_terakhir . ' sebagai pegawai terakhir meninggalkan pejabat (' . $kodLaporan . ').',
-                    route('pka.laporan.index'),
-                    $kodLaporan,
-                    $namaUser,
-                    'baharu'
-                ));
-            }
-        }
+        // Maklumkan PKA aras berkenaan (peti masuk + e-mel)
+        $namaUser = Auth::user()->name;
+        $laporan->setRelation('jadual', $jadual->loadMissing('bahagian'));
+        MaklumanLaporan::kePka(
+            $laporan,
+            'Laporan Baharu Dihantar',
+            "Pegawai {$namaUser} telah menghantar laporan bertugas ({$kodLaporan}) bagi "
+                . ($jadual->bahagian?->kod_bahagian ?? '-') . ", Aras {$jadual->aras}. Laporan kini menunggu pengesahan PPKJ."
+                . ($request->filled('nama_pegawai_terakhir') ? " Pegawai terakhir meninggalkan pejabat: {$request->nama_pegawai_terakhir}." : ''),
+            'baharu',
+        );
 
         // Borang mobile: kembali ke halaman mobile
         if ($request->boolean('dari_mobile')) {
@@ -257,7 +255,17 @@ class LaporanUserController extends Controller
         $this->hantarNotifikasiKePpkj(
             'Laporan Dikemas Kini',
             'Pegawai ' . Auth::user()->name . ' telah mengemas kini borang laporan (' . $laporan->kod_laporan . ').',
-            route('ppkj.pengesahan.sahkan', ['id' => $laporan->id]),
+            route('ppkj.pengesahan.index'),
+            $laporan->kod_laporan,
+            'kemaskini',
+            $laporan->jadual?->bahagian_id,
+        );
+
+        MaklumanLaporan::kePka(
+            $laporan,
+            'Laporan Dikemas Kini',
+            'Pegawai ' . Auth::user()->name . " telah mengemas kini laporan {$laporan->kod_laporan} dan menghantarnya semula kepada PPKJ.",
+            'kemaskini',
         );
 
         return redirect()->route('user.laporan.index')->with('success', 'Laporan berjaya dikemas kini dan dihantar semula kepada PKA.');
@@ -297,18 +305,15 @@ class LaporanUserController extends Controller
             'status_pengesahan' => 'selesai',
         ]);
 
-        // Notifikasi kepada semua PKA
+        // Maklumkan PKA aras berkenaan
         $namaUser = Auth::user()->name ?? 'Pegawai Bertugas';
-        foreach (User::where('role', 'pegawai_keselamatan_aras')->get() as $pka) {
-            $pka->notify(new PkaSystemNotification(
-                'Laporan Telah Diselesaikan',
-                'Pegawai ' . $namaUser . ' telah melengkapkan ulasan tindakan. Status terkini: SELESAI.',
-                route('pka.laporan.index'),
-                $laporan->kod_laporan,
-                $namaUser,
-                'selesai'
-            ));
-        }
+        MaklumanLaporan::kePka(
+            $laporan,
+            'Laporan Telah Diselesaikan',
+            "Pegawai {$namaUser} telah melengkapkan ulasan tindakan bagi laporan {$laporan->kod_laporan}. Status terkini: SELESAI.",
+            'selesai',
+            $namaUser,
+        );
 
         return redirect()->back()->with('success', 'Ulasan berjaya dikemas kini dan laporan telah diselesaikan sepenuhnya.');
     }

@@ -32,8 +32,8 @@ class JadualCetakController extends Controller
 
         return Inertia::render('PKA/Jadual/Cetak', [
             'tapis' => $tapis,
-            'bahagians' => Bahagian::whereIn('id', Jadual::select('bahagian_id'))->orderBy('nama_bahagian')->get(['id', 'nama_bahagian']),
-            'senaraiAras' => JadualPkaController::ARAS,
+            'bahagians' => Bahagian::whereIn('id', Jadual::skopPka()->select('bahagian_id'))->orderBy('nama_bahagian')->get(['id', 'nama_bahagian']),
+            'senaraiAras' => JadualPkaController::arasDibenarkan(),
             'bilanganLampiran' => $this->senaraiLampiran($tapis)->count(),
         ]);
     }
@@ -66,7 +66,7 @@ class JadualCetakController extends Controller
         return [
             'bulan' => $bulan,
             'bahagian' => (string) $request->input('bahagian', ''),
-            'aras' => in_array($request->input('aras'), JadualPkaController::ARAS, true) ? $request->input('aras') : '',
+            'aras' => in_array($request->input('aras'), JadualPkaController::arasDibenarkan(), true) ? $request->input('aras') : '',
             'jenis' => in_array($request->input('jenis'), ['harian', 'mingguan'], true) ? $request->input('jenis') : '',
         ];
     }
@@ -80,7 +80,7 @@ class JadualCetakController extends Controller
     {
         [$awal, $akhir] = $this->julatBulan($tapis['bulan']);
 
-        $jaduals = Jadual::with(['bahagian', 'pegawai.personel', 'pegawaiGanti'])
+        $jaduals = Jadual::skopPka()->with(['bahagian', 'pegawai.personel', 'pegawaiGanti'])
             ->when($tapis['bahagian'], fn ($q, $id) => $q->where('bahagian_id', $id))
             ->when($tapis['aras'], fn ($q, $aras) => $q->where('aras', $aras))
             // Lampiran A (harian) turut memaparkan pegawai mingguan pada setiap hari minggunya

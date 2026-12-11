@@ -3,7 +3,10 @@ import { Link, useForm } from '@inertiajs/vue3'
 import AppLayout from '../../../Layouts/AppLayout.vue'
 import { roles } from '../roles.js'
 
-defineProps({ bahagians: Array })
+import { computed } from 'vue'
+
+const props = defineProps({ bahagians: Array, perananDibenarkan: Array })
+const pilihanPeranan = computed(() => Object.fromEntries(Object.entries(roles).filter(([k]) => props.perananDibenarkan.includes(k))))
 
 const form = useForm({ name: '', no_ic: '', password: '', role: 'pegawai_bertugas', bahagian_id: '' })
 const submit = () => form.post('/admin/pengguna')
@@ -13,7 +16,7 @@ const input = 'mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:bord
 
 <template>
     <AppLayout title="Tambah Pengguna Baru">
-        <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+        <div class="kad-kaca p-6">
             <div v-if="Object.keys(form.errors).length" class="p-4 mb-4 text-red-700 bg-red-100 rounded-lg text-sm">
                 <li v-for="(msg, key) in form.errors" :key="key">{{ msg }}</li>
             </div>
@@ -35,7 +38,7 @@ const input = 'mt-1 block w-full rounded-lg border-gray-300 shadow-sm focus:bord
                     <div>
                         <label class="block text-sm font-medium text-gray-700">Peranan (Role)</label>
                         <select v-model="form.role" :class="input" required>
-                            <option v-for="(r, key) in roles" :key="key" :value="key">{{ r.label }}</option>
+                            <option v-for="(r, key) in pilihanPeranan" :key="key" :value="key">{{ r.label }}</option>
                         </select>
                     </div>
                     <div>

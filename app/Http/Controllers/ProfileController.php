@@ -35,7 +35,21 @@ class ProfileController extends Controller
 
         $request->user()->save();
 
-        return Redirect::route('profile.edit')->with('status', 'profile-updated');
+        return back()->with('status', 'profile-updated');
+    }
+
+    /**
+     * Tukar avatar ikon. Hanya seed teks pendek disimpan (tiada fail dimuat naik).
+     */
+    public function updateAvatar(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'avatar' => ['required', 'string', 'max:40', 'regex:/^[A-Za-z0-9_-]+$/'],
+        ]);
+
+        $request->user()->update(['avatar' => $data['avatar']]);
+
+        return back()->with('success', 'Avatar dikemas kini.');
     }
 
     /**

@@ -13,17 +13,88 @@ use App\Http\Controllers\Controller;
 class UserController extends Controller
 {
 
-    public function index()
+    /** Peranan yang boleh ditukar antara satu sama lain melalui dropdown dalam senarai */
+    public const PERANAN_BOLEH_TUKAR = ['pegawai_keselamatan_aras', 'pegawai_bertugas'];
+
+    public const SUSUNAN = [
+        'terbaru' => ['created_at', 'desc'],
+        'lama' => ['created_at', 'asc'],
+        'nama' => ['name', 'asc'],
+        'nama_za' => ['name', 'desc'],
+    ];
+
+    public function index(Request $request)
     {
-        $users = User::with('bahagian')->orderBy('created_at', 'desc')->paginate(10);
-        return Inertia::render('Admin/Pengguna/Index', ['users' => $users]);
+        $tapis = [
+            'cari' => trim((string) $request->input('cari')),
+            'peranan' => (string) $request->input('peranan'),
+            'susun' => array_key_exists($request->input('susun'), self::SUSUNAN) ? $request->input('susun') : 'terbaru',
+        ];
+        [$lajur, $arah] = self::SUSUNAN[$tapis['susun']];
+
+        $users = User::with('bahagian')
+            ->when($tapis['cari'], fn ($q, $cari) => $q->where(fn ($q) => $q
+                ->where('name', 'like', "%{$cari}%")
+                ->orWhere('no_ic', 'like', "%{$cari}%")))
+            ->when($tapis['peranan'], fn ($q, $peranan) => $q->where('role', $peranan))
+            ->orderBy($lajur, $arah)
+            ->paginate(10)
+            ->withQueryString();
+
+        return Inertia::render('Admin/Pengguna/Index', [
+            'users' => $users,
+            'tapis' => $tapis,
+            'bilPeranan' => User::selectRaw('role, count(*) as bil')->groupBy('role')->pluck('bil', 'role'),
+        ]);
+    }
+
+    /**
+     * Tukar peranan PKA <-> Pegawai Bertugas terus dari senarai pengguna.
+     * Peranan lain (Superadmin, Admin, PPKJ) tidak boleh ditukar di sini.
+     */
+    public function tukarPeranan(Request $request, User $pengguna)
+    {
+        abort_unless(in_array($pengguna->role, self::PERANAN_BOLEH_TUKAR, true), 403, 'Peranan pengguna ini tidak boleh ditukar di sini.');
+        $data = $request->validate(['role' => 'required|in:' . implode(',', self::PERANAN_BOLEH_TUKAR)]);
+
+        if ($data['role'] === $pengguna->role) {
+            return back();
+        }
+
+        $roleLama = $pengguna->role;
+        $baru = ['role' => $data['role']];
+        if ($data['role'] === 'pegawai_bertugas') {
+            $baru['aras'] = null; // aras hanya untuk PKA
+        }
+
+        User::tanpaAudit(fn () => $pengguna->update($baru));
+        LogAudit::rekod('tukar_peranan', 'pengguna', "Peranan {$pengguna->name} ditukar.", $pengguna,
+            nilaiLama: ['role' => $roleLama], nilaiBaru: ['role' => $data['role']]);
+
+        $label = $data['role'] === 'pegawai_bertugas' ? 'Pegawai Bertugas' : 'Pegawai Keselamatan Aras (PKA)';
+
+        return back()->with('success', "{$pengguna->name} kini {$label}.");
+    }
+
+    /** Admin tidak boleh mengurus akaun Superadmin */
+    private function pastikanBolehUrus(User $pengguna): void
+    {
+        abort_if(auth()->user()->role !== 'superadmin' && $pengguna->role === 'superadmin', 403, 'Hanya Superadmin boleh mengurus akaun Superadmin.');
+    }
+
+    /** Peranan yang boleh diberi semasa tambah pengguna (Admin tidak boleh cipta Superadmin) */
+    public static function perananDibenarkan(): array
+    {
+        $semua = ['superadmin', 'admin', 'pegawai_keselamatan_aras', 'pegawai_bertugas', 'penolong_pegawai_keselamatan_jabatan'];
+
+        return auth()->user()->role === 'superadmin' ? $semua : array_values(array_diff($semua, ['superadmin']));
     }
 
 
     public function create()
     {
         $bahagians = Bahagian::all();
-        return Inertia::render('Admin/Pengguna/Create', ['bahagians' => $bahagians]);
+        return Inertia::render('Admin/Pengguna/Create', ['bahagians' => $bahagians, 'perananDibenarkan' => self::perananDibenarkan()]);
     }
 
 
@@ -33,7 +104,7 @@ class UserController extends Controller
             'name' => 'required|string|max:255',
             'no_ic' => 'required|string|unique:users,no_ic',
             'password' => 'required|string|min:3',
-            'role' => 'required|in:superadmin,admin,pegawai_keselamatan_aras,pegawai_bertugas,penolong_pegawai_keselamatan_jabatan',
+            'role' => 'required|in:' . implode(',', self::perananDibenarkan()),
             'bahagian_id' => 'required|exists:bahagians,id',
         ]);
 
@@ -60,6 +131,7 @@ class UserController extends Controller
     public function resetKataLaluan(User $pengguna)
     {
         abort_if($pengguna->id === auth()->id(), 403, 'Tukar kata laluan sendiri melalui halaman Profil.');
+        $this->pastikanBolehUrus($pengguna);
 
         $sementara = Str::password(10, symbols: false);
         User::tanpaAudit(fn () => $pengguna->tetapkanKataLaluan($sementara, sementara: true));
@@ -72,6 +144,8 @@ class UserController extends Controller
     public function destroy(string$id)
     {
         $user = User::findOrFail($id);
+        abort_if($user->id === auth()->id(), 403, 'Anda tidak boleh memadam akaun sendiri.');
+        $this->pastikanBolehUrus($user);
         $user->delete();
 
         return redirect()->route('admin.pengguna.index')->with('success', 'Pengguna berjaya dipadam.');

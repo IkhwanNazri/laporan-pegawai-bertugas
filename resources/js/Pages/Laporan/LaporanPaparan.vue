@@ -19,7 +19,7 @@ const warna = { '/': 'bg-green-500 text-white border-green-500', X: 'bg-red-500 
 </script>
 
 <template>
-    <div class="bg-white rounded-2xl border border-gray-100 overflow-hidden text-sm">
+    <div class="kad-kaca overflow-hidden text-sm">
         <div class="bg-gray-50 p-6 border-b border-gray-200">
             <h2 class="text-lg font-bold text-gray-800 text-center uppercase mb-4">Laporan Pegawai
                 Bertugas<br>Kementerian Perpaduan Negara</h2>
@@ -51,7 +51,7 @@ const warna = { '/': 'bg-green-500 text-white border-green-500', X: 'bg-red-500 
                     </thead>
                     <tbody class="divide-y divide-gray-200">
                         <tr v-for="([perkara, sub], bil) in senaraiSemak" :key="bil">
-                            <td class="p-3 text-center align-top font-semibold bg-gray-50">{{ bil }}</td>
+                            <td class="p-3 text-center align-top font-semibold bg-white/40">{{ bil }}</td>
                             <td class="p-3 align-top">
                                 <p class="font-medium text-gray-800">{{ perkara }}</p>
                                 <div v-if="sub" class="mt-2 space-y-2">
@@ -83,7 +83,7 @@ const warna = { '/': 'bg-green-500 text-white border-green-500', X: 'bg-red-500 
             <p class="text-xs text-gray-400 mt-2">/ Ya &nbsp; X Tidak &nbsp; − Tiada</p>
         </div>
 
-        <div class="px-6 py-5 border-t border-gray-200 bg-gray-50">
+        <div class="px-6 py-5 border-t border-gray-200 bg-white/40">
             <p class="font-bold text-gray-700 mb-1">Ulasan Keseluruhan Pegawai Bertugas</p>
             <p class="text-gray-700 whitespace-pre-line">{{ laporan().ulasan || '-' }}</p>
         </div>

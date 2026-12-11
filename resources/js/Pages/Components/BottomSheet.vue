@@ -69,7 +69,7 @@ const tamatTarik = () => {
     <Teleport to="body">
         <Transition enter-from-class="opacity-0" leave-to-class="opacity-0"
             enter-active-class="transition-opacity duration-200" leave-active-class="transition-opacity duration-200">
-            <div v-if="buka" class="fixed inset-0 z-[60] bg-[#0b1a33]/45 backdrop-blur-[2px]" @click="tutup"></div>
+            <div v-if="buka" class="fixed inset-0 z-[60] bg-[#0b1a33]/45" @click="tutup"></div>
         </Transition>
 
         <Transition enter-from-class="translate-y-full" leave-to-class="translate-y-full"

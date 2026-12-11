@@ -7,25 +7,137 @@ use App\Notifications\UserInboxNotification;
 use App\Models\Jadual;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
+use App\Models\Bahagian;
+use App\Models\User;
 
 
 class LaporanPkaController extends Controller
 {
 
 
-    public function index()
-    {
-        $laporans = LaporanBertugas::with(['jadual.bahagian', 'jadual.pegawai'])
-            ->orderBy('created_at', 'desc')
-            ->paginate(10);
+    /** Tab status di halaman Laporan PKA => status_pengesahan yang diliputi */
+    public const TAB = [
+        'semua' => null,
+        'menunggu_ppkj' => ['dihantar_ppkj', 'dihantar', 'dalam_proses', 'menunggu_pka'],
+        'perlu_tindakan' => ['disahkan'],
+        'belum_bertindak' => ['menunggu_tindakan_user', 'ditolak'],
+        'selesai' => ['selesai'],
+    ];
+        public const SUSUNAN = [
+        'tarikh_desc' => ['tarikh', 'desc'],     // tarikh tugas terbaru dulu
+        'tarikh_asc'  => ['tarikh', 'asc'],
+        'dibuat_desc' => ['created_at', 'desc'], // laporan dihantar terbaru
+        'dibuat_asc'  => ['created_at', 'asc'],
+        'nama_asc'    => ['nama', 'asc'],        // nama pegawai A-Z
+        'nama_desc'   => ['nama', 'desc'],
+    ];
 
-        return Inertia::render('Laporan/PKA/Index', ['laporans' => $laporans]);
+    public function index(Request $request)
+    {
+        $tab = array_key_exists($request->query('tab'), self::TAB) ? $request->query('tab') : 'semua';
+        $cari = trim((string) $request->query('cari', ''));
+       $bulan = (string) $request->query('bulan', '');
+$bulan = preg_match('/^\d{4}-\d{2}(-\d{2})?$/', $bulan) ? $bulan : ''; // terima YYYY-MM atau YYYY-MM-DD sahaja
+        $bahagian = (string) $request->query('bahagian', '');
+        $susun = array_key_exists($request->query('susun'), self::SUSUNAN) ? $request->query('susun') : 'tarikh_desc';
+
+        $asas = fn () => LaporanBertugas::skopPka()
+            ->when($cari !== '', fn ($q) => $q->where(fn ($w) => $w
+                ->where('kod_laporan', 'like', "%{$cari}%")
+                ->orWhere('ulasan', 'like', "%{$cari}%")
+                ->orWhereHas('jadual.pegawai', fn ($p) => $p->where('name', 'like', "%{$cari}%"))
+                ->orWhereHas('jadual.bahagian', fn ($b) => $b->where('kod_bahagian', 'like', "%{$cari}%"))))
+              ->when($bulan, fn ($q) => $q->whereHas('jadual', function ($j) use ($bulan) {
+                if (strlen($bulan) === 10) {              // 2026-12-09 → satu hari
+                    $j->whereDate('tarikh', $bulan);
+                    return;
+                }
+                [$tahun, $bln] = explode('-', $bulan);    // 2026-12 → sebulan
+                $j->whereYear('tarikh', (int) $tahun)->whereMonth('tarikh', (int) $bln);
+            }))
+            ->when($bahagian, fn ($q) => $q->whereHas('jadual', fn ($j) => $j->where('bahagian_id', $bahagian)));
+
+
+        $laporans = $asas()->with(['jadual.bahagian', 'jadual.pegawai'])
+            ->when(self::TAB[$tab], fn ($q, $status) => $q->whereIn('status_pengesahan', $status))
+                       ->tap(function ($q) use ($susun) {
+                [$kolum, $arah] = self::SUSUNAN[$susun];
+                match ($kolum) {
+                    'tarikh' => $q->orderBy(Jadual::select('tarikh')->whereColumn('jaduals.id', 'laporan_bertugas.jadual_id'), $arah),
+                    'nama' => $q->orderBy(User::select('users.name')
+                        ->join('jaduals', 'jaduals.user_id', '=', 'users.id')
+                        ->whereColumn('jaduals.id', 'laporan_bertugas.jadual_id'), $arah),
+                    default => $q->orderBy($kolum, $arah),
+                };
+            })
+            ->orderBy('created_at', 'desc')
+            ->paginate(10)
+            ->withQueryString();
+
+        $kiraan = collect(self::TAB)->map(fn ($status) => $asas()
+            ->when($status, fn ($q) => $q->whereIn('status_pengesahan', $status))->count());
+            $bahagians = Bahagian::whereIn('id', Jadual::whereIn('id', LaporanBertugas::skopPka()->select('jadual_id'))
+                ->select('bahagian_id'))
+            ->orderBy('nama_bahagian')
+            ->get(['id', 'nama_bahagian']);
+
+        return Inertia::render('Laporan/PKA/Index', [
+            'laporans' => $laporans,
+             'bahagians' => $bahagians,
+            'kiraan' => $kiraan,
+            'tapis' => ['tab' => $tab, 'cari' => $cari, 'bulan' => $bulan, 'bahagian' => $bahagian, 'susun' => $susun],
+        ]);
+    }
+
+    /** PKA betulkan butiran laporan (ulasan, catatan, pegawai terakhir) */
+    public function update(Request $request, string $id)
+    {
+        $data = $request->validate([
+            'ulasan' => 'nullable|string|max:2000',
+            'catatan_tambahan' => 'nullable|string|max:2000',
+            'nama_pegawai_terakhir' => 'nullable|string|max:255',
+            'ulasan_ppkj' => 'nullable|string|max:2000',
+            'status_tindakan_pka' => 'nullable|in:Tiada,Sudah Bertindak,Belum Bertindak',
+        ]);
+
+        $laporan = LaporanBertugas::skopPka()->findOrFail($id);
+
+        // Status tindakan berubah → selaraskan status pengesahan (sama logik dengan selesaikanLaporan)
+        if (($data['status_tindakan_pka'] ?? null) && $data['status_tindakan_pka'] !== $laporan->status_tindakan_pka) {
+            $data['status_pengesahan'] = $data['status_tindakan_pka'] === 'Belum Bertindak'
+                ? 'menunggu_tindakan_user'
+                : 'selesai';
+        }
+
+        $laporan->update($data);
+
+        return back()->with('success', 'Laporan berjaya dikemas kini.');
+    }
+
+    public function destroy(string $id)
+    {
+        $laporan = LaporanBertugas::skopPka()->findOrFail($id);
+        $kod = $laporan->kod_laporan;
+        $laporan->delete();
+
+        return back()->with('success', "Laporan {$kod} telah dipadam.");
+    }
+
+    public function bulkDelete(Request $request)
+    {
+        $ids = $request->validate(['ids' => 'required|array|min:1', 'ids.*' => 'string'])['ids'];
+
+        // Satu per satu supaya setiap laporan direkod dalam log audit
+        $senarai = LaporanBertugas::skopPka()->whereIn('id', $ids)->get();
+        $senarai->each->delete();
+
+        return back()->with('success', $senarai->count() . ' laporan telah dipadam.');
     }
 
     public function create(Request $request)
     {
         $jadualId = $request->query('jadual_id');
-        $jadual = Jadual::with('bahagian')->findOrFail($jadualId);
+        $jadual = Jadual::skopPka()->with('bahagian')->findOrFail($jadualId);
 
         return view('pka.laporan.create', compact('jadual'));
     }
@@ -33,7 +145,11 @@ class LaporanPkaController extends Controller
     public function store(Request $request)
     {
         $request->validate([
-            'jadual_id' => 'required|exists:jaduals,id',
+            'jadual_id' => ['required', function ($attr, $nilai, $gagal) {
+                if (! Jadual::skopPka()->whereKey($nilai)->exists()) {
+                    $gagal('Jadual tidak dijumpai atau bukan dari aras anda.');
+                }
+            }],
             'status' => 'required|array',
             'catatan' => 'nullable|array',
             'ulasan' => 'nullable|string',
@@ -67,7 +183,7 @@ class LaporanPkaController extends Controller
 
         $jadual = null;
         if ($jadualId) {
-            $jadual = Jadual::with('bahagian')->find($jadualId);
+            $jadual = Jadual::skopPka()->with('bahagian')->find($jadualId);
         }
 
         return view('pka.laporan.laporanb', compact('jadual'));
@@ -79,7 +195,7 @@ class LaporanPkaController extends Controller
 
     public function senaraiPengesahan()
     {
-        $laporans = LaporanBertugas::with(['jadual.bahagian', 'jadual.pegawai'])
+        $laporans = LaporanBertugas::skopPka()->with(['jadual.bahagian', 'jadual.pegawai'])
             ->whereIn('status_pengesahan', ['dalam_proses', 'menunggu_pka'])
             ->orderBy('created_at', 'desc')
             ->paginate(10);
@@ -93,7 +209,7 @@ class LaporanPkaController extends Controller
             'status_pengesahan' => 'required|in:disahkan,ditolak',
         ]);
 
-        $laporan = LaporanBertugas::findOrFail($id);
+        $laporan = LaporanBertugas::skopPka()->findOrFail($id);
         $laporan->update([
             'status_pengesahan' => $request->status_pengesahan,
         ]);
@@ -117,7 +233,7 @@ class LaporanPkaController extends Controller
 
     public function hantarKePPKJ(string $id)
     {
-        $laporan = LaporanBertugas::findOrFail($id);
+        $laporan = LaporanBertugas::skopPka()->findOrFail($id);
 
         $laporan->update([
             'status_pengesahan' => 'dihantar_ppkj'
@@ -136,15 +252,15 @@ class LaporanPkaController extends Controller
     public function selesaikanLaporan(Request $request, string $id)
 {
     $request->validate([
-        'status_tindakan_pka' => 'required|in:Sudah Bertindak,Belum Bertindak',
+        'status_tindakan_pka' => 'required|in:Tiada,Sudah Bertindak,Belum Bertindak',
     ]);
 
-    $laporan = LaporanBertugas::findOrFail($id);
+    $laporan = LaporanBertugas::skopPka()->findOrFail($id);
 
     // Tentukan status pengesahan berdasarkan pilihan tindakan
-    $statusPengesahan = ($request->status_tindakan_pka === 'Sudah Bertindak')
-                        ? 'selesai'
-                        : 'menunggu_tindakan_user';
+    $statusPengesahan = ($request->status_tindakan_pka === 'Belum Bertindak')
+                        ? 'menunggu_tindakan_user'
+                        : 'selesai';
 
     $laporan->update([
         'status_tindakan_pka' => $request->status_tindakan_pka,

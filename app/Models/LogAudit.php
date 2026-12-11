@@ -29,6 +29,11 @@ class LogAudit extends Model
         'tetapkan_kata_laluan' => 'Tetapkan kata laluan',
         'tukar_kata_laluan' => 'Tukar kata laluan',
         'reset_kata_laluan' => 'Reset kata laluan',
+        'tukar_peranan' => 'Tukar peranan',
+        'muat_naik_surat' => 'Muat naik surat lantikan',
+        'sahkan_surat' => 'Pengesahan surat lantikan',
+        'pilih_pengganti' => 'Pilih pegawai pengganti',
+        'jana_surat' => 'Jana surat lantikan',
     ];
 
     public const LABEL_MODUL = [
@@ -39,6 +44,7 @@ class LogAudit extends Model
         'bahagian' => 'Bahagian',
         'lantikan' => 'Lantikan',
         'pengecualian' => 'Pengecualian',
+        'templat_surat' => 'Templat Surat',
     ];
 
     protected $guarded = [];

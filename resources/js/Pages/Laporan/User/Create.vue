@@ -53,7 +53,7 @@ const submit = () => form.post('/user/laporan')
 
 <template>
     <AppLayout title="Laporan Pegawai Bertugas">
-        <div v-if="jadual" class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+        <div v-if="jadual" class="kad-kaca overflow-hidden">
             <div class="bg-gray-50 p-6 border-b border-gray-200">
                 <h2 class="text-lg font-bold text-gray-800 text-center uppercase mb-4">
                     Laporan Pegawai Bertugas<br>Kementerian Perpaduan Negara
@@ -92,8 +92,8 @@ const submit = () => form.post('/user/laporan')
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-gray-200">
-                                <tr v-for="([perkara, sub], bil) in senaraiSemak" :key="bil" class="hover:bg-gray-50">
-                                    <td class="p-4 text-center align-top font-semibold text-gray-700 bg-gray-50">{{ bil }}</td>
+                                <tr v-for="([perkara, sub], bil) in senaraiSemak" :key="bil" class="hover:bg-white/40">
+                                    <td class="p-4 text-center align-top font-semibold text-gray-700 bg-white/40">{{ bil }}</td>
 
                                     <td class="p-4 align-top">
                                         <p :class="sub ? 'font-semibold text-gray-800' : 'font-medium text-gray-800'">{{ perkara }}</p>
@@ -108,7 +108,7 @@ const submit = () => form.post('/user/laporan')
                                                 class="flex items-center justify-center gap-1.5">
                                                 <button v-for="p in pilihan" :key="p.value" type="button" @click="setStatus(bil, index, p.value)"
                                                     :class="['w-10 h-9 rounded-lg border text-sm font-semibold active:scale-95 transition-all duration-200',
-                                                        nilai(bil, index) === p.value ? p.aktif + ' shadow-sm' : 'border-gray-200 bg-gray-50 text-gray-500 ' + p.hover]">
+                                                        nilai(bil, index) === p.value ? p.aktif + ' shadow-sm' : 'border-gray-200 bg-white/40 text-gray-500 ' + p.hover]">
                                                     {{ p.label }}
                                                 </button>
                                             </div>
@@ -130,7 +130,7 @@ const submit = () => form.post('/user/laporan')
                     </div>
                 </div>
 
-                <div class="px-6 py-5 border-t border-gray-200 bg-gray-50">
+                <div class="px-6 py-5 border-t border-gray-200 bg-white/40">
                     <label class="block text-sm font-bold text-gray-700 mb-2">Ulasan Keseluruhan Pegawai Bertugas</label>
                     <textarea v-model="form.ulasan" rows="3" placeholder="Masukkan ulasan jika ada..."
                         class="block w-full rounded-lg border-gray-300 text-sm shadow-sm focus:border-purple-500 focus:ring-purple-500" />
@@ -174,7 +174,7 @@ const submit = () => form.post('/user/laporan')
             </form>
         </div>
 
-        <div v-else class="bg-white rounded-xl border border-gray-200 shadow-sm p-8 text-center">
+        <div v-else class="kad-kaca p-8 text-center">
             <h2 class="text-base font-semibold text-gray-800">Jadual bertugas tidak ditemui</h2>
             <p class="text-sm text-gray-500 mt-2">Sila pilih jadual bertugas terlebih dahulu sebelum mengisi laporan.</p>
             <Link href="/user/jadual" class="inline-block mt-5 px-5 py-2.5 bg-purple-900 text-white rounded-lg text-sm font-medium hover:bg-purple-800">

@@ -30,6 +30,14 @@ class LaporanBertugas extends Model
           'senarai_semak' => 'array',
     ];
 
+    /** PKA: hanya laporan bagi jadual bahagian di aras sendiri */
+    public function scopeSkopPka($query)
+    {
+        return auth()->user()?->bahagianIdsDiurus() === null
+            ? $query
+            : $query->whereHas('jadual', fn ($q) => $q->skopPka());
+    }
+
     public function jadual()
     {
         return $this->belongsTo(Jadual::class, 'jadual_id');

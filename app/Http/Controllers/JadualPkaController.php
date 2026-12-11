@@ -12,6 +12,8 @@ use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\Mail;
 use App\Mail\JadualBertugasMail;
 use App\Notifications\UserInboxNotification;
+use App\Services\MaklumanPengganti;
+use App\Services\EmelJadual;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -31,6 +33,17 @@ class JadualPkaController extends Controller
         'nama_desc' => ['nama', 'desc'],
     ];
 
+    /** Aras yang boleh dipilih: PKA hanya aras sendiri */
+    public static function arasDibenarkan(): array
+    {
+        $user = auth()->user();
+        if ($user?->role !== 'pegawai_keselamatan_aras') {
+            return self::ARAS;
+        }
+
+        return $user->aras ? [(string) $user->aras] : [];
+    }
+
     public function index(Request $request)
     {
         $tapis = [
@@ -43,6 +56,7 @@ class JadualPkaController extends Controller
         ];
 
         $query = Jadual::query()
+            ->skopPka()
             ->with(['bahagian', 'pegawai.personel', 'pegawaiGanti'])
             ->when($tapis['bulan'], function ($q, $bulan) {
                 [$tahun, $bln] = array_pad(explode('-', $bulan), 2, null);
@@ -84,12 +98,12 @@ class JadualPkaController extends Controller
             ]);
 
         // Pilihan penapis: bahagian & pegawai yang ada jadual
-        $bahagians = Bahagian::whereIn('id', Jadual::select('bahagian_id'))
+        $bahagians = Bahagian::whereIn('id', Jadual::skopPka()->select('bahagian_id'))
             ->orderBy('nama_bahagian')
             ->get(['id', 'nama_bahagian']);
 
         // bahagian ikut jadual (pegawai boleh ada jadual di lebih satu bahagian)
-        $bahagianPegawai = Jadual::select('user_id', 'bahagian_id')->distinct()->get()
+        $bahagianPegawai = Jadual::skopPka()->select('user_id', 'bahagian_id')->distinct()->get()
             ->groupBy('user_id')
             ->map(fn ($baris) => $baris->pluck('bahagian_id')->values());
 
@@ -131,6 +145,9 @@ class JadualPkaController extends Controller
         $jadual->setRelation('pegawai', $pegawaiDipilih);
         $status = $this->hantarEmelJadual($jadual);
         $this->maklumkanPetiMasuk($jadual);
+        if ($jadual->pegawai_ganti_id) {
+            MaklumanPengganti::hantar($jadual);
+        }
 
         $mesej = match ($status) {
             'dihantar' => 'Jadual bertugas berjaya ditambah dan e-mel telah dihantar.',
@@ -142,14 +159,14 @@ class JadualPkaController extends Controller
     }
     public function edit(string $id)
     {
-        $jadual = Jadual::with(['pegawai.personel', 'pegawaiGanti'])->findOrFail($id);
+        $jadual = Jadual::skopPka()->with(['pegawai.personel', 'pegawaiGanti'])->findOrFail($id);
 
         return $this->paparBorang($jadual->jenis === 'mingguan' ? 'mingguan' : 'harian', $jadual);
     }
 
     public function update(Request $request, string $id)
     {
-        $jadual = Jadual::findOrFail($id);
+        $jadual = Jadual::skopPka()->findOrFail($id);
         $request->merge(['jenis' => $jadual->jenis]); // jenis tidak boleh ditukar semasa edit
 
         [$data, $pegawaiDipilih] = $this->dataJadual($request);
@@ -160,11 +177,17 @@ class JadualPkaController extends Controller
 
         $jadual->fill($data);
         $berubah = $jadual->isDirty(['user_id', 'tarikh', 'tarikh_mula', 'tarikh_tamat', 'aras']);
+        // Pengganti baharu (atau tugasan berubah): maklumkan pengganti
+        $maklumPengganti = $jadual->pegawai_ganti_id && ($jadual->isDirty('pegawai_ganti_id') || $berubah);
         if ($berubah) {
             // Maklumat tugas berubah: e-mel lama tidak lagi tepat
             $jadual->fill(['emel_status' => null, 'emel_dihantar_ke' => null, 'emel_dihantar_pada' => null, 'emel_bilangan' => 0]);
         }
         $jadual->save();
+
+        if ($maklumPengganti) {
+            MaklumanPengganti::hantar($jadual->fresh());
+        }
 
         if (! $request->boolean('hantar_emel')) {
             return redirect()->route('pka.jadual.index')->with('success', 'Jadual bertugas berjaya dikemas kini.');
@@ -216,14 +239,14 @@ class JadualPkaController extends Controller
 }
 public function destroy(string $id)
 {
-    $jadual = Jadual::findOrFail($id);
+    $jadual = Jadual::skopPka()->findOrFail($id);
     $jadual->delete();
 
     return redirect()->route('pka.jadual.index')->with('success', 'Jadual bertugas berjaya dipadam.');
 }
 public function reminder($id)
 {
-    $jadual = Jadual::with(['pegawai.personel', 'bahagian'])->findOrFail($id);
+    $jadual = Jadual::skopPka()->with(['pegawai.personel', 'bahagian'])->findOrFail($id);
     $status = $this->hantarEmelJadual($jadual);
 
     if ($status === 'tiada_emel') {
@@ -248,7 +271,7 @@ public function reminder($id)
             return back()->with('error', 'Sila pilih jadual terlebih dahulu.');
         }
 
-        $jaduals = Jadual::with(['pegawai.personel', 'bahagian'])
+        $jaduals = Jadual::skopPka()->with(['pegawai.personel', 'bahagian'])
             ->whereIn('id', $ids)
             ->get();
 
@@ -284,7 +307,7 @@ public function reminder($id)
         }
 
         // Padam satu per satu supaya setiap jadual direkod dalam log audit
-        Jadual::with('pegawai')->whereIn('id', $ids)->get()->each->delete();
+        Jadual::skopPka()->with('pegawai')->whereIn('id', $ids)->get()->each->delete();
 
         return back()->with(
             'success',
@@ -297,24 +320,7 @@ public function reminder($id)
      */
     private function maklumkanPetiMasuk(Jadual $jadual, bool $peringatan = false, ?string $tajuk = null): void
     {
-        $pegawai = $jadual->pegawai ?? User::find($jadual->user_id);
-        if (! $pegawai) {
-            return;
-        }
-
-        $jadual->loadMissing('bahagian');
-        $tarikh = $jadual->jenis === 'mingguan' && $jadual->tarikh_mula
-            ? Carbon::parse($jadual->tarikh_mula)->format('d/m/Y') . ' - ' . Carbon::parse($jadual->tarikh_tamat)->format('d/m/Y')
-            : Carbon::parse($jadual->tarikh)->format('d/m/Y');
-
-        $pegawai->notify(new UserInboxNotification(
-            $tajuk ?? ($peringatan ? 'Peringatan Jadual Bertugas' : 'Jadual Bertugas Baharu'),
-            'Anda dijadualkan bertugas (' . $jadual->jenis . ') pada ' . $tarikh . ', Aras ' . $jadual->aras
-                . ($jadual->bahagian ? ', ' . $jadual->bahagian->nama_bahagian : '') . '.',
-            $peringatan ? 'peringatan' : 'jadual',
-            route('user.jadual.index'),
-            ['jadual_id' => $jadual->id],
-        ));
+        EmelJadual::maklumkanPetiMasuk($jadual, $peringatan, $tajuk);
     }
 
     /**
@@ -323,8 +329,12 @@ public function reminder($id)
      */
     private function paparBorang(string $jenis, ?Jadual $jadual = null)
     {
+        // PKA: hanya pegawai dari bahagian di aras sendiri
+        $bahagianDiurus = auth()->user()->bahagianIdsDiurus();
+
         $pegawais = Pegawai::aktif()->layak()
             ->whereNotNull('bahagian_id')
+            ->when($bahagianDiurus !== null, fn ($q) => $q->whereIn('bahagian_id', $bahagianDiurus))
             ->orderBy('name')
             ->get(['nokp', 'name', 'jawatan', 'gred', 'gred_no', 'kategori', 'aktif', 'bahagian_id', 'email'])
             ->filter(fn (Pegawai $p) => $p->layakBertugas())
@@ -352,11 +362,41 @@ public function reminder($id)
             ])
             ->values();
 
+        // Jadual sedia ada (skop PKA) untuk pratonton jadual penuh di borang: 1 bulan lalu hingga 3 bulan depan
+        $awal = now()->startOfMonth()->subMonth()->toDateString();
+        $akhir = now()->addMonths(3)->endOfMonth()->toDateString();
+        $jadualSedia = Jadual::skopPka()->with(['bahagian', 'pegawai.personel', 'pegawaiGanti'])
+            ->where(function ($q) use ($awal, $akhir) {
+                $q->where(fn ($h) => $h->where('jenis', 'harian')->whereBetween('tarikh', [$awal, $akhir]))
+                  ->orWhere(fn ($m) => $m->where('jenis', 'mingguan')
+                      ->whereDate('tarikh_mula', '<=', $akhir)
+                      ->whereDate('tarikh_tamat', '>=', $awal));
+            })
+            ->when($jadual, fn ($q) => $q->where('id', '!=', $jadual->id)) // mod edit: jadual ini dipapar sebagai draf
+            ->get()
+            ->map(fn (Jadual $j) => [
+                'id' => $j->id,
+                'jenis' => $j->jenis,
+                'tarikh' => $j->tarikh,
+                'tarikh_mula' => $j->tarikh_mula,
+                'tarikh_tamat' => $j->tarikh_tamat,
+                'aras' => (string) $j->aras,
+                'bahagian_id' => $j->bahagian_id,
+                'bahagian' => $j->bahagian?->kod_bahagian ?: $j->bahagian?->nama_bahagian,
+                'jawatan' => $j->pegawai?->personel?->jawatan,
+                'gred' => $j->pegawai?->personel?->gred,
+                'telefon' => $j->no_telefon ?: ($j->pegawai?->personel?->tel_bimbit ?: $j->pegawai?->personel?->tel),
+                'pegawai' => $j->pegawai?->name,
+                'ganti' => $j->pegawaiGanti?->name,
+            ])
+            ->values();
+
         return Inertia::render('PKA/Jadual/Form', [
             'jenis' => $jenis,
+            'jadualSedia' => $jadualSedia,
             'bahagians' => $bahagians,
             'pegawais' => $pegawais,
-            'senaraiAras' => self::ARAS,
+            'senaraiAras' => self::arasDibenarkan(),
             'gredDikecualikan' => Pegawai::GRED_DIKECUALIKAN,
             'jadual' => $jadual ? [
                 'id' => $jadual->id,
@@ -391,34 +431,7 @@ public function reminder($id)
      */
     private function hantarEmelJadual(Jadual $jadual): string
     {
-        $email = $jadual->pegawai?->emailRasmi();
-
-        if (! $email) {
-            $jadual->update(['emel_status' => 'tiada_emel', 'emel_dihantar_ke' => null]);
-            LogAudit::rekod('hantar_emel', 'jadual', 'E-mel jadual tidak dihantar: ' . ($jadual->pegawai?->name ?? 'pegawai') . ' tiada e-mel.', $jadual, nilaiBaru: ['status' => 'tiada_emel']);
-
-            return 'tiada_emel';
-        }
-
-        try {
-            Mail::to($email)->send(new JadualBertugasMail($jadual));
-        } catch (\Throwable $e) {
-            report($e);
-            $jadual->update(['emel_status' => 'gagal', 'emel_dihantar_ke' => $email]);
-            LogAudit::rekod('hantar_emel', 'jadual', 'E-mel jadual gagal dihantar kepada ' . ($jadual->pegawai?->name ?? $email) . '.', $jadual, nilaiBaru: ['status' => 'gagal', 'kepada' => $email]);
-
-            return 'gagal';
-        }
-
-        $jadual->update([
-            'emel_status' => 'dihantar',
-            'emel_dihantar_ke' => $email,
-            'emel_dihantar_pada' => now(),
-            'emel_bilangan' => $jadual->emel_bilangan + 1,
-        ]);
-        LogAudit::rekod('hantar_emel', 'jadual', 'E-mel jadual dihantar kepada ' . ($jadual->pegawai?->name ?? $email) . '.', $jadual, nilaiBaru: ['status' => 'dihantar', 'kepada' => $email]);
-
-        return 'dihantar';
+        return EmelJadual::hantar($jadual);
     }
 
     /**
@@ -439,14 +452,14 @@ public function reminder($id)
             'pegawai_nokp' => 'required|string',
             'pegawai_ganti_nokp' => 'nullable|string|different:pegawai_nokp',
             'tarikh' => 'required|date',
-            'aras' => 'required|in:' . implode(',', self::ARAS),
+            'aras' => ['required', 'in:' . implode(',', self::arasDibenarkan())],
             'tarikh_mula' => 'required_if:jenis,mingguan|nullable|date',
             'tarikh_tamat' => 'required_if:jenis,mingguan|nullable|date|after_or_equal:tarikh_mula',
         ], [
             'pegawai_nokp.required' => 'Sila pilih pegawai bertugas.',
             'pegawai_ganti_nokp.different' => 'Pegawai ganti mestilah berbeza daripada pegawai bertugas.',
             'tarikh.required' => 'Sila pilih tarikh tugas.',
-            'aras.in' => 'Sila pilih aras antara Aras 5 hingga Aras 10.',
+            'aras.in' => 'Aras dipilih tidak dibenarkan untuk akaun anda.',
         ]);
 
         $personel = $this->personelLayak($request->pegawai_nokp, 'pegawai_nokp');
@@ -459,6 +472,13 @@ public function reminder($id)
         if (! $bahagian) {
             throw ValidationException::withMessages([
                 'pegawai_nokp' => 'Bahagian pegawai ini tidak dijumpai dalam rekod personel.',
+            ]);
+        }
+
+        $bahagianDiurus = auth()->user()->bahagianIdsDiurus();
+        if ($bahagianDiurus !== null && ! in_array($bahagian->id, $bahagianDiurus, true)) {
+            throw ValidationException::withMessages([
+                'pegawai_nokp' => 'Pegawai ini bukan dari bahagian di aras anda.',
             ]);
         }
 
