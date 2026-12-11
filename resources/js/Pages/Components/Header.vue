@@ -144,100 +144,51 @@ const notificationTime = (notification) => {
             </button>
 
 
-            <!-- Dropdown -->
-
+            <!-- Panel notifikasi -->
             <div v-if="notificationOpen" @click.self="notificationOpen = false" class="fixed inset-0 z-40"></div>
 
+            <Transition name="notif">
+                <div v-if="notificationOpen" class="notif-panel absolute right-0 top-[calc(100%+10px)] z-50 w-[340px]"
+                    role="dialog" aria-label="Notifikasi">
+                    <header class="flex items-center justify-between gap-3 px-4 pb-2 pt-3.5">
+                        <div>
+                            <h4 class="text-[15px] font-semibold tracking-[-0.01em] text-[#1C1A22] dark:text-[#EEEBFA]">Notifikasi</h4>
+                            <p class="text-[12px] text-[#6B6675] dark:text-[#8F8AA8]">
+                                {{ unreadCount > 0 ? `${unreadCount} belum dibaca` : 'Semua telah dibaca' }}</p>
+                        </div>
+                        <button v-if="unreadCount > 0" type="button" @click="markNotificationsRead"
+                            class="h-8 rounded-full px-3 text-[12px] font-medium text-[#7A3FD1] hover:bg-[#F3EEFC] dark:text-[#C4B5FD] dark:hover:bg-white/10">
+                            Tanda semua dibaca
+                        </button>
+                    </header>
 
-            <div v-if="notificationOpen"
-                class="absolute right-0 mt-3 w-80 bg-white dark:bg-[#1A1826] rounded-2xl shadow-2xl border border-gray-200 dark:border-white/[.06] z-50 overflow-hidden">
-
-                <!-- Header -->
-
-                <div class="p-4 bg-purple-900 text-white flex items-center justify-between">
-
-                    <div class="flex items-center gap-2">
-
-                        <svg class="w-4 h-4 text-purple-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6 6 0 10-12 0v3.159c0 .538-.214 1.055-.595 1.436L4 17h5" />
-                        </svg>
-
-                        <h4 class="text-xs font-bold uppercase tracking-wider">
-                            Notifikasi Sistem
-                        </h4>
-
-                    </div>
-
-
-                    <!-- Mark Read -->
-
-                    <button v-if="unreadCount > 0" type="button" @click="markNotificationsRead"
-                        class="text-[10px] bg-white/10 hover:bg-white/20 text-purple-100 px-2.5 py-1 rounded-full transition font-semibold"
-                        title="Tandakan semua telah dibaca">
-
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-                        </svg>
-
-                    </button>
-
-                </div>
-
-
-                <!-- Notifications -->
-
-                <div class="max-h-80 overflow-y-auto divide-y divide-gray-100">
-
-                    <template v-if="notifications.length > 0">
-
-                        <a v-for="notification in notifications" :key="notification.id"
-                            :href="notificationUrl(notification)"
-                            class="block p-3.5 hover:bg-purple-50/50 transition-colors" :class="notification.unread
-                                ? 'bg-purple-50/30 font-semibold'
-                                : 'opacity-70'">
-
-                            <div class="flex items-start justify-between gap-2">
-
-                                <p class="text-xs text-gray-900 dark:text-[#EEEBFA]">
-                                    {{ notificationTitle(notification) }}
-                                </p>
-
-                                <span class="text-[9px] text-gray-400 dark:text-[#8F8AA8] font-medium whitespace-nowrap">
-                                    {{ notificationTime(notification) }}
+                    <ul v-if="notifications.length > 0" class="notif-senarai max-h-[22rem] overflow-y-auto px-1.5 pb-1.5">
+                        <li v-for="notification in notifications" :key="notification.id">
+                            <a :href="notificationUrl(notification)" class="notif-baris" :class="{ baru: notification.unread }">
+                                <span class="notif-titik" aria-hidden="true"></span>
+                                <span class="min-w-0 flex-1">
+                                    <span class="flex items-baseline justify-between gap-3">
+                                        <span class="notif-tajuk truncate">{{ notificationTitle(notification) }}</span>
+                                        <span class="shrink-0 text-[11px] tabular-nums text-[#9A95A3]">{{ notificationTime(notification) }}</span>
+                                    </span>
+                                    <span class="notif-mesej">{{ notificationMessage(notification) }}</span>
                                 </span>
+                            </a>
+                        </li>
+                    </ul>
 
-                            </div>
-
-                            <p class="text-xs text-gray-500 dark:text-[#8F8AA8] mt-1 leading-snug">
-                                {{ notificationMessage(notification) }}
-                            </p>
-
-                        </a>
-
-                    </template>
-
-
-                    <!-- Empty -->
-
-                    <div v-else class="text-center py-8">
-
-                        <svg class="w-8 h-8 text-gray-300 mx-auto mb-2" fill="none" stroke="currentColor"
-                            viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6 6 0 10-12 0v3.159c0 .538-.214 1.055-.595 1.436L4 17h5" />
-                        </svg>
-
-                        <p class="text-xs text-gray-400 dark:text-[#8F8AA8] font-medium">
-                            Tiada notifikasi baharu.
-                        </p>
-
+                    <div v-else class="flex flex-col items-center px-6 pb-7 pt-5 text-center">
+                        <span class="grid h-12 w-12 place-items-center rounded-full bg-[#F3EEFC] text-[#7A3FD1] dark:bg-white/10 dark:text-[#C4B5FD]">
+                            <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round"
+                                    d="M14.857 17.082a23.848 23.848 0 0 0 5.454-1.31A8.967 8.967 0 0 1 18 9.75V9A6 6 0 0 0 6 9v.75a8.967 8.967 0 0 1-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 0 1-5.714 0m5.714 0a3 3 0 1 1-5.714 0" />
+                            </svg>
+                        </span>
+                        <p class="mt-3 text-[14px] font-medium text-[#1C1A22] dark:text-[#EEEBFA]">Tiada notifikasi</p>
+                        <p class="mt-0.5 text-[12px] text-[#6B6675] dark:text-[#8F8AA8]">Notifikasi baharu akan dipaparkan di sini.</p>
                     </div>
-
                 </div>
-
-            </div>
+            </Transition>
 
         </div>
 
@@ -324,6 +275,38 @@ const notificationTime = (notification) => {
 
 
 <style scoped>
+/* ---------- Panel notifikasi ---------- */
+.notif-panel {
+    border-radius: 20px; background: #fff; transform-origin: top right;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, .06), 0 2px 4px rgba(28, 26, 34, .04), 0 24px 48px -24px rgba(60, 35, 130, .35);
+}
+.dark .notif-panel { background: #1A1826; box-shadow: 0 0 0 1px rgba(255, 255, 255, .08), 0 24px 48px -24px rgba(0, 0, 0, .6); }
+/* radius baris 14 = 20 - padding 6 (sepusat) */
+.notif-baris {
+    display: flex; gap: 10px; padding: 10px 10px 10px 8px; border-radius: 14px;
+    transition: background-color .15s ease;
+}
+.notif-baris:hover { background: #F7F5FB; }
+.dark .notif-baris:hover { background: rgba(255, 255, 255, .05); }
+.notif-baris:focus-visible { outline: 2px solid #7A3FD1; outline-offset: -2px; }
+.notif-titik { width: 8px; height: 8px; margin-top: 5px; flex-shrink: 0; border-radius: 999px; background: transparent; }
+.notif-baris.baru .notif-titik { background: #7A3FD1; }
+.notif-tajuk { font-size: 13px; font-weight: 500; color: #3A3546; }
+.notif-baris.baru .notif-tajuk { font-weight: 600; color: #1C1A22; }
+.dark .notif-tajuk { color: #C9C4DE; }
+.dark .notif-baris.baru .notif-tajuk { color: #EEEBFA; }
+.notif-mesej {
+    display: -webkit-box; margin-top: 1px; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    font-size: 12px; line-height: 1.4; color: #6B6675;
+}
+
+.notif-enter-active, .notif-leave-active { transition: opacity .18s cubic-bezier(.2, 0, 0, 1), transform .18s cubic-bezier(.2, 0, 0, 1); }
+.notif-leave-active { transition-duration: .12s; }
+.notif-enter-from, .notif-leave-to { opacity: 0; transform: translateY(-4px) scale(.97); }
+@media (prefers-reduced-motion: reduce) {
+    .notif-enter-active, .notif-leave-active, .notif-baris { transition: none; }
+}
+
 .profil-butang {
     display: flex;
     align-items: center;

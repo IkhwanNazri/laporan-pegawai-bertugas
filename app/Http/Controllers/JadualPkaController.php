@@ -20,6 +20,12 @@ use Inertia\Inertia;
 
 class JadualPkaController extends Controller
 {
+    /**
+     * Zon waktu untuk paparan. Pangkalan data menyimpan masa dalam UTC (config app.timezone),
+     * jadi tukar hanya semasa memaparkan supaya rekod lama kekal betul.
+     */
+    public const ZON_PAPARAN = 'Asia/Kuala_Lumpur';
+
     /** Aras yang dikawal oleh Pegawai Bertugas */
     public const ARAS = ['5', '6', '7', '8', '9', '10'];
 
@@ -47,7 +53,7 @@ class JadualPkaController extends Controller
     public function index(Request $request)
     {
         $tapis = [
-            'bulan' => $request->input('bulan', now()->format('Y-m')), // '' = semua bulan
+            'bulan' => $request->input('bulan', now(self::ZON_PAPARAN)->format('Y-m')), // '' = semua bulan
             'bahagian' => $request->input('bahagian', ''),
             'pegawai' => $request->input('pegawai', ''),
             'jenis' => in_array($request->input('jenis'), ['harian', 'mingguan'], true) ? $request->input('jenis') : '',
@@ -79,23 +85,7 @@ class JadualPkaController extends Controller
         $jaduals = $query->orderBy('created_at', 'desc')
             ->paginate(10)
             ->withQueryString()
-            ->through(fn (Jadual $j) => [
-                'id' => $j->id,
-                'jenis' => $j->jenis,
-                'tarikh' => $j->tarikh,
-                'tarikh_mula' => $j->tarikh_mula,
-                'tarikh_tamat' => $j->tarikh_tamat,
-                'aras' => $j->aras,
-                'bahagian' => $j->bahagian?->nama_bahagian,
-                'pegawai' => $j->pegawai ? ['id' => $j->pegawai->id, 'name' => $j->pegawai->name] : null,
-                'pegawai_ganti' => $j->pegawaiGanti?->name,
-                'email' => $j->pegawai?->emailRasmi(),
-                'emel_status' => $j->emel_status,
-                'emel_dihantar_ke' => $j->emel_dihantar_ke,
-                'emel_dihantar_pada' => $j->emel_dihantar_pada?->format('d/m/Y h:i A'),
-                'emel_bilangan' => $j->emel_bilangan,
-                'dibuat_pada' => $j->created_at?->format('d/m/Y h:i A'),
-            ]);
+            ->through(fn (Jadual $j) => $this->barisJadual($j));
 
         // Pilihan penapis: bahagian & pegawai yang ada jadual
         $bahagians = Bahagian::whereIn('id', Jadual::skopPka()->select('bahagian_id'))
@@ -124,7 +114,39 @@ class JadualPkaController extends Controller
         ]);
     }
 
-       public function create()
+    /** Masa (UTC dalam DB) -> "11/12/2026, 9:05 PM" waktu Kuala Lumpur, format 12 jam */
+    public static function masaKL($masa): ?string
+    {
+        if (! $masa) {
+            return null;
+        }
+        return Carbon::parse($masa)->timezone(self::ZON_PAPARAN)->format('d/m/Y, g:i A');
+    }
+
+    /** Satu baris jadual untuk senarai & modal (format sama) */
+    private function barisJadual(Jadual $j): array
+    {
+        return [
+            'id' => $j->id,
+            'jenis' => $j->jenis,
+            'tarikh' => $j->tarikh,
+            'tarikh_mula' => $j->tarikh_mula,
+            'tarikh_tamat' => $j->tarikh_tamat,
+            'aras' => $j->aras,
+            'bahagian' => $j->bahagian?->nama_bahagian,
+            'bahagian_id' => $j->bahagian_id,
+            'pegawai' => $j->pegawai ? ['id' => $j->pegawai->id, 'name' => $j->pegawai->name] : null,
+            'pegawai_ganti' => $j->pegawaiGanti?->name,
+            'email' => $j->pegawai?->emailRasmi(),
+            'emel_status' => $j->emel_status,
+            'emel_dihantar_ke' => $j->emel_dihantar_ke,
+            'emel_dihantar_pada' => self::masaKL($j->emel_dihantar_pada),
+            'emel_bilangan' => $j->emel_bilangan,
+            'dibuat_pada' => self::masaKL($j->created_at),
+        ];
+    }
+
+    public function create()
     {
         return $this->paparBorang('harian');
     }

@@ -19,7 +19,7 @@ class LaporanPkaController extends Controller
     public const TAB = [
         'semua' => null,
         'menunggu_ppkj' => ['dihantar_ppkj', 'dihantar', 'dalam_proses', 'menunggu_pka'],
-        'perlu_tindakan' => ['disahkan'],
+        'sudah_bertindak' => ['disahkan'],
         'belum_bertindak' => ['menunggu_tindakan_user', 'ditolak'],
         'selesai' => ['selesai'],
     ];

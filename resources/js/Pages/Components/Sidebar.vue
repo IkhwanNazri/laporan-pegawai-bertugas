@@ -532,14 +532,14 @@ const urls = {
     box-shadow: none;
 }
 
-/* Butang togol: jubin ungu berkilat (sama gaya dengan butang aktif) */
+/* Butang togol: bulat ungu berkilat (sama gaya dengan .butang-kilat) */
 .togol-kilat {
     /* kedudukan (absolute / relative) ditetapkan oleh kelas Tailwind pada butang */
     display: inline-grid;
     place-items: center;
     width: 40px;
     height: 40px;
-    border-radius: 13px;
+    border-radius: 9999px;
     color: #fff;
     overflow: hidden;
     background: linear-gradient(145deg, #9F7AEA 0%, #7C3AED 45%, #5B21B6 100%);
@@ -550,10 +550,10 @@ const urls = {
 .togol-kilat::before {
     content: '';
     position: absolute;
-    left: 14%;
-    right: 14%;
-    top: 3px;
-    height: 40%;
+    left: 12%;
+    right: 12%;
+    top: 2px;
+    height: 42%;
     border-radius: 9999px;
     background: linear-gradient(180deg, rgba(255, 255, 255, .6), rgba(255, 255, 255, 0));
 }

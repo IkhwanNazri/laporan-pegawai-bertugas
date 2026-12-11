@@ -1,0 +1,181 @@
+/* ---------- Global (dahulu <style> tanpa scoped) ---------- */
+/* Gelongsor panel salin -> borang log masuk */
+.slaid-enter-active,
+.slaid-leave-active {
+    transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+}
+.slaid-leave-to {
+    transform: translateX(-40px);
+    opacity: 0;
+}
+.slaid-enter-from {
+    transform: translateX(40px);
+    opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+    .slaid-enter-active,
+    .slaid-leave-active { transition: opacity 0.2s ease; }
+    .slaid-leave-to,
+    .slaid-enter-from { transform: none; }
+}
+
+@font-face {
+    font-family: 'Poppins';
+    src: url('/asset/fonts/Poppins-Regular.ttf') format('truetype');
+    font-weight: 400;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Poppins';
+    src: url('/asset/fonts/Poppins-Medium.ttf') format('truetype');
+    font-weight: 500;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Poppins';
+    src: url('/asset/fonts/Poppins-SemiBold.ttf') format('truetype');
+    font-weight: 600;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Poppins';
+    src: url('/asset/fonts/Poppins-Bold.ttf') format('truetype');
+    font-weight: 700;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Poppins';
+    src: url('/asset/fonts/Poppins-ExtraBold.ttf') format('truetype');
+    font-weight: 800;
+    font-display: swap;
+}
+
+/* ---------- Halaman log masuk (dahulu <style scoped>) ---------- */
+.login-page {
+    font-family: 'Poppins', ui-sans-serif, system-ui, sans-serif;
+}
+
+.login-page .field {
+    display: block;
+    width: 100%;
+    padding-top: .875rem;
+    padding-bottom: .875rem;
+    border-radius: 9999px;
+    background: #fff;
+    border: 1px solid #ddd0f3;
+    color: #2a0a5e;
+    box-shadow: 0 1px 2px rgb(42 10 94 / .06);
+    transition: border-color .2s, box-shadow .2s;
+}
+
+.login-page .field::placeholder {
+    color: #9ca3af;
+}
+
+.login-page .field:focus {
+    outline: none;
+    border-color: #5b21b6;
+    box-shadow: 0 0 0 3px rgb(91 33 182 / .2);
+}
+
+/* Teks menggelongsor masuk dari kiri, ikut giliran */
+.login-page .slide-in {
+    opacity: 0;
+    animation: lm-slide-right .8s cubic-bezier(.22, 1, .36, 1) forwards;
+}
+
+.login-page .delay-1 {
+    animation-delay: .35s;
+}
+
+.login-page .delay-2 {
+    animation-delay: .7s;
+}
+
+.login-page .delay-3 {
+    animation-delay: 1.05s;
+}
+
+.login-page .delay-4 {
+    animation-delay: 1.10s;
+}
+
+@keyframes lm-slide-right {
+    from {
+        opacity: 0;
+        transform: translateX(-48px);
+    }
+
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+/* Tab & panel */
+
+
+/* ---- Latar ---- */
+.login-page .bg-sky {
+    background: linear-gradient(175deg, #8fb8ec 0%, #b4d0f3 30%, #dde8fa 58%, #f4f1fd 82%, #f7f3ff 100%);
+}
+
+.login-page .bg-photo-wrap {
+    width: min(64vw, 1050px);
+    aspect-ratio: 1;
+    -webkit-mask-image:
+        linear-gradient(to right, #000 55%, transparent 100%),
+        linear-gradient(to bottom, transparent 0%, #000 30%);
+    -webkit-mask-composite: source-in;
+    mask-image:
+        linear-gradient(to right, #000 55%, transparent 100%),
+        linear-gradient(to bottom, transparent 0%, #000 30%);
+    mask-composite: intersect;
+}
+
+.login-page .bg-photo {
+    object-position: center bottom;
+    filter: saturate(1.05) brightness(1.04);
+    transform-origin: 30% 90%;
+    animation: lm-slow-zoom 40s ease-in-out infinite alternate;
+}
+
+@keyframes lm-slow-zoom {
+    from {
+        transform: scale(1);
+    }
+
+    to {
+        transform: scale(1.06);
+    }
+}
+
+/* Lapisan gelap supaya animasi partikel menonjol */
+.login-page .bg-dim {
+    background:
+        linear-gradient(90deg, rgb(18 5 42 / .6) 0%, rgb(26 8 60 / .42) 45%, rgb(26 8 60 / .32) 100%),
+        linear-gradient(to bottom, rgb(18 5 42 / .15) 0%, transparent 50%, rgb(18 5 42 / .25) 100%);
+}
+
+/* Cerahkan langit: kiri atas untuk teks hero, kanan untuk kad */
+.login-page .bg-haze {
+    background:
+        radial-gradient(ellipse 40% 34% at 22% 16%, rgb(255 255 255 / .6), transparent 70%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+
+    .login-page .bg-photo {
+        animation: none;
+    }
+
+    .login-page .slide-in {
+        animation: none;
+        opacity: 1;
+    }
+}

@@ -8,6 +8,12 @@ import { computed, reactive, ref, watch } from 'vue'
 import { router } from '@inertiajs/vue3'
 import AppLayout from '../../../Layouts/AppLayout.vue'
 import { useSahkan } from '../../../composables/useSahkan.js'
+import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
+import { faTrashCan, faPenToSquare, faEye } from '@fortawesome/free-solid-svg-icons'
+import ModalJadual from './Senarai/ModalJadual.vue'
+import MenuIkon from './Senarai/MenuIkon.vue'
+import PilihPegawai from './Senarai/PilihPegawai.vue'
+import { bulanIni, hariJadual, isMingguan, statusEmel, tarikhJadual } from './Senarai/format'
 
 const props = defineProps({
     jaduals: { type: Object, default: () => ({ data: [], links: [] }) },
@@ -19,7 +25,7 @@ const props = defineProps({
 // ---------------- Penapis ----------------
 const tapis = reactive({
     bulan: props.tapis.bulan ?? '',
-    bahagian: props.tapis.bahagian ?? '',
+    bahagian: props.tapis.bahagian ? Number(props.tapis.bahagian) : '',
     pegawai: props.tapis.pegawai ? Number(props.tapis.pegawai) : '',
     jenis: props.tapis.jenis ?? '',
     emel: props.tapis.emel ?? '',
@@ -41,6 +47,19 @@ const pilihanSusunan = [
     { kunci: 'nama_desc', label: 'Nama (Z - A)' },
 ]
 
+// Pilihan menu ikon (Bahagian / Status e-mel / Susun)
+const pilihanBahagian = computed(() => [
+    { nilai: '', label: 'Semua bahagian' },
+    ...props.bahagians.map(b => ({ nilai: b.id, label: b.nama_bahagian })),
+])
+const pilihanEmel = [
+    { nilai: '', label: 'Semua status' },
+    { nilai: 'dihantar', label: 'Dihantar' },
+    { nilai: 'belum', label: 'Belum dihantar' },
+    { nilai: 'gagal', label: 'Gagal / tiada e-mel' },
+]
+const pilihanSusun = pilihanSusunan.map(s => ({ nilai: s.kunci, label: s.label }))
+
 // Pilih bahagian -> hanya nama pegawai bahagian itu
 const senaraiPegawai = computed(() =>
     tapis.bahagian ? props.pegawais.filter(p => p.bahagian_ids.includes(tapis.bahagian)) : props.pegawais
@@ -58,7 +77,7 @@ watch(tapis, muat)
 
 // Lihat / Export PDF ikut bulan, bahagian & jenis yang sedang ditapis (bulan wajib untuk lampiran)
 const urlCetak = computed(() => {
-    const bulan = tapis.bulan || new Date().toISOString().slice(0, 7)
+    const bulan = tapis.bulan || bulanIni()
     return new URLSearchParams(Object.entries({ bulan, bahagian: tapis.bahagian, jenis: tapis.jenis }).filter(([, v]) => v)).toString()
 })
 
@@ -80,23 +99,9 @@ const selectAll = computed({
 })
 watch(jadualList, () => { selectedIds.value = [] })
 
-// ---------------- Format ----------------
-const formatDate = (date) => date
-    ? new Intl.DateTimeFormat('ms-MY', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(date))
-    : '-'
-const formatDay = (date) => date
-    ? new Intl.DateTimeFormat('ms-MY', { weekday: 'long' }).format(new Date(date))
-    : '-'
-const isMingguan = (j) => String(j.jenis ?? '').toLowerCase() === 'mingguan'
-const tarikhJadual = (j) => isMingguan(j) ? `${formatDate(j.tarikh_mula)} - ${formatDate(j.tarikh_tamat)}` : formatDate(j.tarikh)
-const hariJadual = (j) => isMingguan(j) ? `${formatDay(j.tarikh_mula)} - ${formatDay(j.tarikh_tamat)}` : formatDay(j.tarikh)
-
-const STATUS_EMEL = {
-    dihantar: { label: 'Dihantar', kelas: 'bg-emerald-100 text-emerald-700' },
-    gagal: { label: 'Gagal', kelas: 'bg-red-100 text-red-700' },
-    tiada_emel: { label: 'Tiada e-mel', kelas: 'bg-gray-100 text-gray-500' },
-}
-const statusEmel = (j) => STATUS_EMEL[j.emel_status] ?? { label: 'Belum dihantar', kelas: 'bg-amber-100 text-amber-700' }
+// ---------------- Modal "Lihat jadual" ----------------
+const modal = ref(null) // { jadual } bila dibuka
+const lihatJadual = (j) => { modal.value = { jadual: j } }
 
 // ---------------- Tindakan ----------------
 const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
@@ -241,9 +246,9 @@ const pilih = 'kawalan-elok'
                     </div>
                 </div>
 
-                <!-- PENAPIS -->
+                <!-- PENAPIS: Bulan · Pegawai · ikon Bahagian / Status e-mel / Susun -->
                 <div
-                    class="px-6 py-4 border-b border-gray-200 bg-white/40 grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3 items-end">
+                    class="px-6 py-4 border-b border-gray-200 bg-white/40 grid grid-cols-[minmax(0,1fr)_auto] xl:grid-cols-[185px_minmax(0,1fr)_auto] gap-3 items-start">
                     <div>
                         <div class="flex items-center justify-between mb-1">
                             <label class="text-xs font-semibold text-gray-500">Bulan</label>
@@ -251,34 +256,15 @@ const pilih = 'kawalan-elok'
                         </div>
                         <input v-model="tapis.bulan" type="month" :class="pilih">
                     </div>
+                    <PilihPegawai v-model="tapis.pegawai" :pegawais="senaraiPegawai"
+                        class="col-span-2 order-last xl:order-none xl:col-span-1 min-w-0" />
                     <div>
-                        <label class="block text-xs font-semibold text-gray-500 mb-1">Bahagian</label>
-                        <select v-model="tapis.bahagian" :class="pilih">
-                            <option value="">Semua bahagian</option>
-                            <option v-for="b in bahagians" :key="b.id" :value="b.id">{{ b.nama_bahagian }}</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-gray-500 mb-1">Pegawai</label>
-                        <select v-model="tapis.pegawai" :class="pilih">
-                            <option value="">Semua pegawai ({{ senaraiPegawai.length }})</option>
-                            <option v-for="p in senaraiPegawai" :key="p.id" :value="p.id">{{ p.name }}</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-gray-500 mb-1">Status e-mel</label>
-                        <select v-model="tapis.emel" :class="pilih">
-                            <option value="">Semua status</option>
-                            <option value="dihantar">Dihantar</option>
-                            <option value="belum">Belum dihantar</option>
-                            <option value="gagal">Gagal / tiada e-mel</option>
-                        </select>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-gray-500 mb-1">Susun</label>
-                        <select v-model="tapis.susun" :class="pilih">
-                            <option v-for="s in pilihanSusunan" :key="s.kunci" :value="s.kunci">{{ s.label }}</option>
-                        </select>
+                        <p class="mb-1 text-xs font-semibold text-gray-500">Tapis</p>
+                        <div class="flex items-center gap-1">
+                            <MenuIkon v-model="tapis.bahagian" label="Bahagian" ikon="bangunan" warna="#7A3FD1" :pilihan="pilihanBahagian" />
+                            <MenuIkon v-model="tapis.emel" label="Status e-mel" ikon="emel" warna="#DC2626" :pilihan="pilihanEmel" />
+                            <MenuIkon v-model="tapis.susun" label="Susun" ikon="tapis" warna="#5d5b61" :pilihan="pilihanSusun" lalai="tarikh_asc" />
+                        </div>
                     </div>
                     <div v-if="adaTapisan" class="col-span-full -mt-1">
                         <button type="button" @click="setSemula"
@@ -341,7 +327,7 @@ const pilih = 'kawalan-elok'
                                 </td>
 
                                 <td class="px-4 py-4">
-                                    <p class="text-sm font-medium text-gray-800">{{ jadual.pegawai?.name ?? '-' }}</p>
+                                    <p class="text-sm font-medium text-gray-800  ">{{ jadual.pegawai?.name ?? '-' }}</p>
                                     <p class="text-xs text-gray-500 break-all">{{ jadual.email ?? 'Tiada e-mel' }}</p>
                                     <p class="text-xs text-gray-500">{{ jadual.bahagian ?? '-' }}</p>
                                     <p v-if="jadual.pegawai_ganti" class="text-xs text-gray-400">Ganti: {{
@@ -368,37 +354,35 @@ const pilih = 'kawalan-elok'
                                         :action="`/pka/jadual/${jadual.id}/reminder`" method="POST" class="inline">
                                         <input type="hidden" name="_token" :value="csrfToken">
                                         <button type="button" @click="sendReminder(jadual)"
-                                            class="inline-flex items-center px-3 py-1.5 bg-purple-700 text-white text-sm rounded-lg hover:bg-purple-800 transition">
+                                            class="inline-flex items-center px-2 py-1.5 bg-purple-700 text-white text-sm whitespace-nowrap rounded-lg hover:bg-purple-800 transition">
                                             {{ jadual.emel_status === 'dihantar' ? 'Hantar semula' : 'Hantar' }}
                                         </button>
                                     </form>
                                     <span v-else class="text-sm text-gray-400">Tiada Emel</span>
                                 </td>
-
-                                <td class="px-4 py-4">
+<!-- ikon tindakan -->
+                                <td class="px-2 py-4">
                                     <div class="flex items-center justify-center gap-1">
+                                        <button type="button" @click="lihatJadual(jadual)"
+                                            class="inline-grid place-items-center text-gray-600 w-8 h-8 hover:bg-gray-100 rounded-full transition"
+                                            :aria-label="`Lihat jadual ${jadual.pegawai?.name ?? 'pegawai'}`" title="Lihat borang jadual">
+                                            <FontAwesomeIcon :icon="faEye" />
+                                        </button>
                                         <a :href="`/pka/jadual/${jadual.id}/edit`"
-                                            class="p-2 text-yellow-600 hover:bg-yellow-50 rounded-lg transition"
+                                            class="inline-grid place-items-center w-8 h-8 rounded-full text-purple-800 hover:bg-purple-100"
                                             title="Edit">
-                                            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none"
-                                                viewBox="0 0 24 24" stroke="currentColor">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                    d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.5-8.5a2.121 2.121 0 113 3L12 15l-4 1 1-4 8.5-8.5z" />
-                                            </svg>
+                                            <FontAwesomeIcon :icon="faPenToSquare" />
+
                                         </a>
                                         <form :id="`delete-form-${jadual.id}`" :action="`/pka/jadual/${jadual.id}`"
                                             method="POST" class="inline">
                                             <input type="hidden" name="_token" :value="csrfToken">
                                             <input type="hidden" name="_method" value="DELETE">
                                             <button type="button" @click="deleteJadual(jadual)"
-                                                class="p-2 text-red-600 hover:bg-red-50 rounded-lg transition"
+                                                class="inline-grid place-items-center w-8 h-8 rounded-full text-red-600 hover:bg-red-50"
                                                 title="Padam">
-                                                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none"
-                                                    viewBox="0 0 24 24" stroke="currentColor">
-                                                    <path stroke-linecap="round" stroke-linejoin="round"
-                                                        stroke-width="2"
-                                                        d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4h10M10 11v6m4-6v6M9 7V4h6v3" />
-                                                </svg>
+                                               <FontAwesomeIcon :icon="faTrashCan" />
+
                                             </button>
                                         </form>
                                     </div>
@@ -427,5 +411,8 @@ const pilih = 'kawalan-elok'
                 </div>
             </div>
         </div>
+        <Teleport to="body">
+            <ModalJadual v-if="modal" :jadual="modal.jadual" @tutup="modal = null" />
+        </Teleport>
     </AppLayout>
 </template>

@@ -2,12 +2,12 @@
 
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\ProfileController;
-// use App\Http\Controllers\JadualController;
+
 use App\Http\Controllers\JadualPkaController;
 use App\Http\Controllers\JadualCetakController;
-// use App\Http\Controllers\LaporanController;
+
 use App\Http\Controllers\LaporanUserController;
-// use App\Http\Controllers\PkaLaporanController;
+
 use App\Http\Controllers\LaporanPkaController;
 use App\Http\Controllers\Admin\BahagianController;
 use App\Http\Controllers\Admin\UserController;
@@ -103,11 +103,7 @@ Route::middleware(['auth', 'role:pegawai_keselamatan_aras'])
 
         Route::resource('jadual', JadualPkaController::class)->except(['index']);
 
-    //     Route::resource('jadual', JadualPkaController::class)->except(['index']);
-    //     Route::post('/notifications/mark-as-read', function () {
-    //     auth()->user()->unreadNotifications->markAsRead();
-    //     return redirect()->back();
-    // })->name('notifications.read');
+
 
         // view laporan
         Route::get('/laporan', [LaporanPkaController::class, 'index'])->name('laporan.index');

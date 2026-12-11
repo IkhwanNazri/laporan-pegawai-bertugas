@@ -10,6 +10,7 @@ import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
 import { faTrashCan, faPenToSquare, faEye } from '@fortawesome/free-solid-svg-icons'
 import ChipPilihan from '../../Components/ChipPilihan.vue'
 import ChipKalendar from '../../Components/ChipKalendar.vue'
+import SelTindakan from './SelTindakan.vue'
 
 const props = defineProps({
     laporans: { type: Object, required: true },
@@ -24,7 +25,7 @@ const { sahkan: sahkanModal } = useSahkan()
 const TAB = [
     { kunci: 'semua', label: 'Semua' },
     { kunci: 'menunggu_ppkj', label: 'Menunggu PPKJ' },
-    { kunci: 'perlu_tindakan', label: 'Perlu tindakan' },
+    { kunci: 'sudah_bertindak', label: 'Sudah Bertindak' },
     { kunci: 'belum_bertindak', label: 'Belum bertindak' },
     { kunci: 'selesai', label: 'Selesai' },
 ]
@@ -122,9 +123,6 @@ const hantarPpkj = async (id) => {
     const ok = await sahkanModal({ tajuk: 'Hantar laporan kepada PPKJ?', mesej: 'Laporan akan dihantar kepada PPKJ untuk pengesahan.', butang: 'Hantar' })
     if (ok) router.patch(`/pka/laporan/${id}/hantar-ppkj`, {}, { preserveScroll: true })
 }
-const forms = {}
-const tindakanForm = (id) => (forms[id] ??= useForm({ status_tindakan_pka: '' }))
-const sahkan = (id) => tindakanForm(id).patch(`/pka/laporan/${id}/selesai`, { preserveScroll: true })
 </script>
 
 <template>
@@ -214,56 +212,10 @@ const sahkan = (id) => tindakanForm(id).patch(`/pka/laporan/${id}/selesai`, { pr
                             }})</td>
                             <td class="p-3 align-top text-gray-600">{{ ringkas(l.ulasan) }}</td>
 
-                            <td class="p-3 text-center align-top border-l border-gray-100">
-                                <button v-if="['dalam_proses', 'menunggu_pka'].includes(l.status_pengesahan)"
-                                    @click="hantarPpkj(l.id)"
-                                    class="px-3 py-1.5 text-xs font-medium text-white bg-purple-900 rounded-lg hover:bg-purple-800 shadow-sm">
-                                    Hantar ke PPKJ
-                                </button>
-
-                                <span v-else-if="['dihantar_ppkj', 'dihantar'].includes(l.status_pengesahan)"
-                                    class="inline-flex px-2.5 py-0.5 text-xs font-medium text-yellow-800 bg-yellow-50 border border-yellow-200 rounded-full">
-                                    Menunggu PPKJ
-                                </span>
-
-                                <template v-else-if="l.status_pengesahan === 'disahkan'">
-                                    <div
-                                        class="text-left bg-blue-50/50 p-3 rounded-lg border border-blue-100 mb-2 text-xs">
-                                        <span class="font-bold text-blue-900">Ulasan PPKJ:</span>
-                                        <p class="italic text-gray-700 mt-1">"{{ l.ulasan_ppkj }}"</p>
-                                    </div>
-                                    <form @submit.prevent="sahkan(l.id)" class="flex flex-col gap-2">
-                                        <select v-model="tindakanForm(l.id).status_tindakan_pka" required
-                                            class="text-xs border-gray-300 rounded-lg focus:ring-green-500 focus:border-green-500">
-                                            <option value="">-- Pilih Tindakan --</option>
-                                            <option v-for="s in STATUS_TINDAKAN" :key="s">{{ s }}</option>
-                                        </select>
-                                        <button type="submit" :disabled="tindakanForm(l.id).processing"
-                                            class="px-3 py-1.5 bg-green-600 text-white text-xs font-bold rounded-lg hover:bg-green-700 disabled:opacity-50">
-                                            Sahkan Tindakan
-                                        </button>
-                                    </form>
-                                </template>
-
-                                <div v-else-if="['menunggu_tindakan_user', 'ditolak'].includes(l.status_pengesahan)"
-                                    class="flex flex-col items-center gap-1.5">
-                                    <span
-                                        class="px-2.5 py-1 text-xs bg-amber-100 text-amber-800 border border-amber-300 rounded-full font-semibold">Belum
-                                        Bertindak</span>
-                                    <span class="text-[10px] text-gray-500">Menunggu Pegawai Bertugas kemas kini &amp;
-                                        hantar semula</span>
-                                </div>
-
-                                <div v-else-if="l.status_pengesahan === 'selesai'"
-                                    class="flex flex-col items-center gap-1">
-                                    <span
-                                        class="px-3 py-1 text-xs bg-green-100 text-green-700 rounded-full font-bold border border-green-200">✓
-                                        Selesai</span>
-                                    <span class="text-[10px] text-gray-500 font-semibold uppercase">Tindakan PKA: {{
-                                        l.status_tindakan_pka }}</span>
-                                </div>
+                            <td class="p-3 align-top border-l border-gray-100">
+                                <SelTindakan :laporan="l" @hantar-ppkj="hantarPpkj" />
                             </td>
-
+<!-- tundakan icon -->
                             <td class="p-3 align-top text-right whitespace-nowrap">
                                 <button type="button" @click="bukaPratonton(l)" :aria-label="`Lihat ${l.kod_laporan}`"
                                     title="Lihat laporan penuh"
