@@ -40,10 +40,14 @@
 
     $user = Auth::user();
 
+    // Setiap entri = satu slot laporan (jadual + hari). Mingguan: satu slot bagi setiap hari bekerja.
     $senaraiJadual = $jaduals->map(fn ($j) => [
-        'id' => $j->id,
-        'tarikh' => \Carbon\Carbon::parse($j->tarikh)->locale('ms')->translatedFormat('j F Y'),
-        'pendek' => \Carbon\Carbon::parse($j->tarikh)->locale('ms')->translatedFormat('j M Y'),
+        'id' => $j->slot,
+        'jadual_id' => $j->id,
+        'tarikh_laporan' => $j->tarikh_laporan,
+        'tarikh' => \Carbon\Carbon::parse($j->tarikh_laporan)->locale('ms')->translatedFormat('l, j F Y')
+            . ($j->jenis === 'mingguan' ? ' (mingguan)' : ''),
+        'pendek' => \Carbon\Carbon::parse($j->tarikh_laporan)->locale('ms')->translatedFormat('D, j M Y'),
         'lokasi' => trim('Aras ' . ($j->aras ?? '-') . ' · ' . ($j->bahagian->nama_bahagian ?? 'Ibu Pejabat KPN, Putrajaya')),
         'kod' => $j->bahagian->kod_bahagian ?? '',
         'bahagian_id' => $j->bahagian_id,
@@ -52,7 +56,7 @@
     $muatAwal = [
         'soalan' => $soalan,
         'jaduals' => $senaraiJadual,
-        'jadualId' => old('jadual_id', $dipilih?->id),
+        'jadualId' => old('jadual_id') ? old('jadual_id') . '|' . old('tarikh_laporan') : $dipilih?->slot,
         'jawapan' => $jawapanLama,
         'catatan' => $catatanLama,
         'ulasan' => old('ulasan', ''),
@@ -227,7 +231,8 @@
     <form action="{{ route('user.laporan.store') }}" method="POST" @submit="menghantar = true">
         @csrf
         <input type="hidden" name="dari_mobile" value="1">
-        <input type="hidden" name="jadual_id" :value="jadualId">
+        <input type="hidden" name="jadual_id" :value="jadual?.jadual_id">
+        <input type="hidden" name="tarikh_laporan" :value="jadual?.tarikh_laporan">
         @foreach ($soalan as $s)
             <input type="hidden" name="status{{ $s['name'] }}" :value="jawapan['{{ $s['kunci'] }}']">
             <input type="hidden" name="catatan{{ $s['name'] }}" :value="catatan['{{ $s['kunci'] }}']">
@@ -329,7 +334,7 @@
                     </div>
                     @if ($jaduals->count() > 1)
                         <svg class="size-[22px] shrink-0 text-[#1f3a63]" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 9l6 6 6-6"/></svg>
-                        <select x-model.number="jadualId" class="absolute inset-0 opacity-0" aria-label="Pilih tarikh bertugas">
+                        <select x-model="jadualId" class="absolute inset-0 opacity-0" aria-label="Pilih tarikh bertugas">
                             <template x-for="j in jaduals" :key="j.id">
                                 <option :value="j.id" x-text="j.kod ? `${j.pendek} · ${j.kod}` : j.pendek" :selected="String(j.id) === String(jadualId)"></option>
                             </template>
@@ -701,10 +706,53 @@
                     <path d="M0 44 C 60 48, 110 62, 170 76 C 220 86, 300 88, 393 84 L393 86 L0 86 Z" fill="#1d4ed8"/>
                     <path d="M0 60 C 70 62, 120 72, 180 82 L 0 86 Z" fill="#ffffff" fill-opacity="0.9"/>
                 </svg>
-                <button type="submit" :disabled="menghantar" class="{{ $hantarLaporan }} h-10 w-full rounded-full">
-                    <svg class="size-[22px]" fill="currentColor" viewBox="0 0 24 24"><path d="M2.5 11.2L20.6 3.4c.8-.3 1.6.5 1.3 1.3l-7.8 18.1c-.3.8-1.5.8-1.8-.1l-2-6.9-6.9-2c-.9-.3-.9-1.5-.1-1.8z"/></svg>
-                    <span x-text="menghantar ? 'Menghantar...' : 'Hantar Laporan'"></span>
-                </button>
+                {{-- Geser untuk hantar (slide-to-commit). touch-action:none + pointer capture: halaman tidak bergerak/tergulung semasa menggeser --}}
+                <div x-data="{
+                        x: 0, max: 0, mula: 0, seret: false,
+                        ambang: 0.85,
+                        mulaSeret(e) {
+                            if (menghantar) return;
+                            this.max = this.$refs.trek.clientWidth - this.$refs.pemegang.offsetWidth - 8;
+                            this.mula = e.clientX - this.x;
+                            this.seret = true;
+                            this.$refs.pemegang.setPointerCapture(e.pointerId);
+                        },
+                        gerak(e) {
+                            if (!this.seret) return;
+                            this.x = Math.max(0, Math.min(this.max, e.clientX - this.mula));
+                        },
+                        lepas() {
+                            if (!this.seret) return;
+                            this.seret = false;
+                            if (this.x >= this.max * this.ambang) this.hantar(); else this.x = 0;
+                        },
+                        hantar() {
+                            this.max = this.max || (this.$refs.trek.clientWidth - this.$refs.pemegang.offsetWidth - 8);
+                            this.x = this.max;
+                            this.$refs.trek.closest('form').requestSubmit();
+                            if (!menghantar) this.x = 0; {{-- gagal pengesahan borang: pulangkan pemegang --}}
+                        },
+                     }"
+                     class="touch-none select-none">
+                    <div x-ref="trek"
+                         class="relative h-12 w-full overflow-hidden rounded-full bg-gradient-to-r from-green-500 to-green-800 drop-shadow-[0_8px_9px_rgba(26,107,240,0.35)] transition-opacity"
+                         :class="menghantar && 'opacity-60'">
+                        <div class="absolute inset-y-0 left-0 rounded-full bg-white/20" :class="seret ? '' : 'transition-[width] duration-300 ease-out'"
+                             :style="`width:${x + 44}px`"></div>
+                        <span class="pointer-events-none absolute inset-0 flex items-center justify-center pl-8 text-[16px] font-semibold tracking-[-0.01em] text-white"
+                              :style="`opacity:${menghantar ? 1 : Math.max(0, 1 - (x / (max || 1)) * 1.4)}`"
+                              x-text="menghantar ? 'Menghantar...' : 'Geser untuk hantar laporan'"></span>
+                        <div x-ref="pemegang" role="button" tabindex="0" aria-label="Geser ke kanan untuk hantar laporan"
+                             @pointerdown.prevent="mulaSeret($event)" @pointermove="gerak($event)" @pointerup="lepas()" @pointercancel="lepas()"
+                             @keydown.enter.prevent="!menghantar && hantar()" @keydown.space.prevent="!menghantar && hantar()"
+                             class="absolute left-1 top-1 flex size-10 cursor-grab items-center justify-center rounded-full bg-white text-green-700 shadow-md active:cursor-grabbing"
+                             :class="seret ? '' : 'transition-transform duration-300 ease-out'"
+                             :style="`transform:translateX(${x}px); touch-action:none`">
+                            <svg class="size-[20px]" fill="currentColor" viewBox="0 0 24 24"><path d="M2.5 11.2L20.6 3.4c.8-.3 1.6.5 1.3 1.3l-7.8 18.1c-.3.8-1.5.8-1.8-.1l-2-6.9-6.9-2c-.9-.3-.9-1.5-.1-1.8z"/></svg>
+                        </div>
+                    </div>
+                    <button type="submit" class="sr-only" tabindex="-1" aria-hidden="true" :disabled="menghantar">Hantar Laporan</button>
+                </div>
                 <p class="mt-3 flex items-center justify-center gap-1.5 text-[13px] text-[#5a6a85]">
                     <svg class="size-[13px]" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2a5 5 0 00-5 5v3H6a2 2 0 00-2 2v8a2 2 0 002 2h12a2 2 0 002-2v-8a2 2 0 00-2-2h-1V7a5 5 0 00-5-5zm-3 8V7a3 3 0 116 0v3H9z"/></svg>
                     Maklumat anda selamat dan akan direkodkan.

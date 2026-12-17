@@ -41,29 +41,30 @@ $bulan = preg_match('/^\d{4}-\d{2}(-\d{2})?$/', $bulan) ? $bulan : ''; // terima
         $bahagian = (string) $request->query('bahagian', '');
         $susun = array_key_exists($request->query('susun'), self::SUSUNAN) ? $request->query('susun') : 'tarikh_desc';
 
-        $asas = fn () => LaporanBertugas::skopPka()
+        $asas = fn () => LaporanBertugas::skopPka()->dihantar() // draf pegawai tidak dilihat PKA
             ->when($cari !== '', fn ($q) => $q->where(fn ($w) => $w
                 ->where('kod_laporan', 'like', "%{$cari}%")
                 ->orWhere('ulasan', 'like', "%{$cari}%")
                 ->orWhereHas('jadual.pegawai', fn ($p) => $p->where('name', 'like', "%{$cari}%"))
                 ->orWhereHas('jadual.bahagian', fn ($b) => $b->where('kod_bahagian', 'like', "%{$cari}%"))))
-              ->when($bulan, fn ($q) => $q->whereHas('jadual', function ($j) use ($bulan) {
+              // Tapis ikut tarikh laporan (mingguan: satu laporan bagi setiap hari bekerja)
+              ->when($bulan, function ($q) use ($bulan) {
                 if (strlen($bulan) === 10) {              // 2026-12-09 → satu hari
-                    $j->whereDate('tarikh', $bulan);
+                    $q->whereDate('tarikh_laporan', $bulan);
                     return;
                 }
                 [$tahun, $bln] = explode('-', $bulan);    // 2026-12 → sebulan
-                $j->whereYear('tarikh', (int) $tahun)->whereMonth('tarikh', (int) $bln);
-            }))
+                $q->whereYear('tarikh_laporan', (int) $tahun)->whereMonth('tarikh_laporan', (int) $bln);
+            })
             ->when($bahagian, fn ($q) => $q->whereHas('jadual', fn ($j) => $j->where('bahagian_id', $bahagian)));
 
 
-        $laporans = $asas()->with(['jadual.bahagian', 'jadual.pegawai'])
+        $laporans = $asas()->with(['jadual.bahagian', 'jadual.pegawai', 'penghantar:id,name'])
             ->when(self::TAB[$tab], fn ($q, $status) => $q->whereIn('status_pengesahan', $status))
                        ->tap(function ($q) use ($susun) {
                 [$kolum, $arah] = self::SUSUNAN[$susun];
                 match ($kolum) {
-                    'tarikh' => $q->orderBy(Jadual::select('tarikh')->whereColumn('jaduals.id', 'laporan_bertugas.jadual_id'), $arah),
+                    'tarikh' => $q->orderBy('tarikh_laporan', $arah),
                     'nama' => $q->orderBy(User::select('users.name')
                         ->join('jaduals', 'jaduals.user_id', '=', 'users.id')
                         ->whereColumn('jaduals.id', 'laporan_bertugas.jadual_id'), $arah),
@@ -86,6 +87,7 @@ $bulan = preg_match('/^\d{4}-\d{2}(-\d{2})?$/', $bulan) ? $bulan : ''; // terima
              'bahagians' => $bahagians,
             'kiraan' => $kiraan,
             'tapis' => ['tab' => $tab, 'cari' => $cari, 'bulan' => $bulan, 'bahagian' => $bahagian, 'susun' => $susun],
+            'muatTurun' => LaporanMuatTurunController::pilihan(),
         ]);
     }
 
@@ -100,7 +102,7 @@ $bulan = preg_match('/^\d{4}-\d{2}(-\d{2})?$/', $bulan) ? $bulan : ''; // terima
             'status_tindakan_pka' => 'nullable|in:Tiada,Sudah Bertindak,Belum Bertindak',
         ]);
 
-        $laporan = LaporanBertugas::skopPka()->findOrFail($id);
+        $laporan = LaporanBertugas::skopPka()->dihantar()->findOrFail($id);
 
         // Status tindakan berubah → selaraskan status pengesahan (sama logik dengan selesaikanLaporan)
         if (($data['status_tindakan_pka'] ?? null) && $data['status_tindakan_pka'] !== $laporan->status_tindakan_pka) {
@@ -116,7 +118,7 @@ $bulan = preg_match('/^\d{4}-\d{2}(-\d{2})?$/', $bulan) ? $bulan : ''; // terima
 
     public function destroy(string $id)
     {
-        $laporan = LaporanBertugas::skopPka()->findOrFail($id);
+        $laporan = LaporanBertugas::skopPka()->dihantar()->findOrFail($id);
         $kod = $laporan->kod_laporan;
         $laporan->delete();
 
@@ -128,7 +130,7 @@ $bulan = preg_match('/^\d{4}-\d{2}(-\d{2})?$/', $bulan) ? $bulan : ''; // terima
         $ids = $request->validate(['ids' => 'required|array|min:1', 'ids.*' => 'string'])['ids'];
 
         // Satu per satu supaya setiap laporan direkod dalam log audit
-        $senarai = LaporanBertugas::skopPka()->whereIn('id', $ids)->get();
+        $senarai = LaporanBertugas::skopPka()->dihantar()->whereIn('id', $ids)->get();
         $senarai->each->delete();
 
         return back()->with('success', $senarai->count() . ' laporan telah dipadam.');
@@ -209,7 +211,7 @@ $bulan = preg_match('/^\d{4}-\d{2}(-\d{2})?$/', $bulan) ? $bulan : ''; // terima
             'status_pengesahan' => 'required|in:disahkan,ditolak',
         ]);
 
-        $laporan = LaporanBertugas::skopPka()->findOrFail($id);
+        $laporan = LaporanBertugas::skopPka()->dihantar()->findOrFail($id);
         $laporan->update([
             'status_pengesahan' => $request->status_pengesahan,
         ]);
@@ -233,7 +235,7 @@ $bulan = preg_match('/^\d{4}-\d{2}(-\d{2})?$/', $bulan) ? $bulan : ''; // terima
 
     public function hantarKePPKJ(string $id)
     {
-        $laporan = LaporanBertugas::skopPka()->findOrFail($id);
+        $laporan = LaporanBertugas::skopPka()->dihantar()->findOrFail($id);
 
         $laporan->update([
             'status_pengesahan' => 'dihantar_ppkj'
@@ -255,7 +257,7 @@ $bulan = preg_match('/^\d{4}-\d{2}(-\d{2})?$/', $bulan) ? $bulan : ''; // terima
         'status_tindakan_pka' => 'required|in:Tiada,Sudah Bertindak,Belum Bertindak',
     ]);
 
-    $laporan = LaporanBertugas::skopPka()->findOrFail($id);
+    $laporan = LaporanBertugas::skopPka()->dihantar()->findOrFail($id);
 
     // Tentukan status pengesahan berdasarkan pilihan tindakan
     $statusPengesahan = ($request->status_tindakan_pka === 'Belum Bertindak')

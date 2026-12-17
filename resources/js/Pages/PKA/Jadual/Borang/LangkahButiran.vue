@@ -131,10 +131,12 @@ const julatDipilih = computed(() => {
             </Transition>
         </div>
 
-        <!-- Pegawai ganti -->
+        <!-- Wakil / pegawai ganti (Demo SPB 9/12/2026 perkara 5): wakil boleh mengisi, mengemas kini
+             dan menghantar LPB kepada PPKJ bagi pihak pegawai bertugas (orang terakhir pada hari itu) -->
         <div class="sel sel-pil">
-            <span class="sel-label">Pegawai ganti <span class="font-normal text-[#9A95A3]">(pilihan)</span></span>
-            <div v-if="bahagianId" class="cip-baris" role="radiogroup" aria-label="Pegawai ganti">
+            <span class="sel-label">Wakil / pegawai ganti <span class="font-normal text-[#9A95A3]">(pilihan)</span></span>
+            <p class="-mt-1 mb-2 text-[12px] text-[#9A95A3]">Wakil boleh menghantar laporan kepada PPKJ bagi pihak pegawai bertugas. Tugas tetap direkod atas nama pegawai bertugas.</p>
+            <div v-if="bahagianId" class="cip-baris" role="radiogroup" aria-label="Wakil / pegawai ganti">
                 <button type="button" role="radio" :aria-checked="!form.pegawai_ganti_nokp"
                     :class="['cip-bhg tekan', { aktif: !form.pegawai_ganti_nokp }]"
                     @click="form.pegawai_ganti_nokp = ''">

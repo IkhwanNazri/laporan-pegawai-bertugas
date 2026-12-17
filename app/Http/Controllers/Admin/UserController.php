@@ -25,6 +25,13 @@ class UserController extends Controller
 
     public function index(Request $request)
     {
+        // Senarai pengguna kini ialah seksyen Pengguna dalam Pengurusan
+        return redirect()->route('pengurusan.index', array_merge($request->query(), ['seksyen' => 'pengguna']));
+    }
+
+    /** Props senarai pengguna (tapis peranan, carian & susunan), dikongsi dengan seksyen Pengguna dalam Pengurusan */
+    public static function propsSenarai(Request $request): array
+    {
         $tapis = [
             'cari' => trim((string) $request->input('cari')),
             'peranan' => (string) $request->input('peranan'),
@@ -41,11 +48,11 @@ class UserController extends Controller
             ->paginate(10)
             ->withQueryString();
 
-        return Inertia::render('Admin/Pengguna/Index', [
+        return [
             'users' => $users,
             'tapis' => $tapis,
             'bilPeranan' => User::selectRaw('role, count(*) as bil')->groupBy('role')->pluck('bil', 'role'),
-        ]);
+        ];
     }
 
     /**
@@ -64,7 +71,8 @@ class UserController extends Controller
         $roleLama = $pengguna->role;
         $baru = ['role' => $data['role']];
         if ($data['role'] === 'pegawai_bertugas') {
-            $baru['aras'] = null; // aras hanya untuk PKA
+            $baru['aras'] = null; // aras dan sayap hanya untuk PKA
+            $baru['sayap'] = null;
         }
 
         User::tanpaAudit(fn () => $pengguna->update($baru));
@@ -120,7 +128,7 @@ class UserController extends Controller
             'wajib_tukar_kata_laluan' => true,
         ]);
 
-        return redirect()->route('admin.pengguna.index')->with('success', 'Pengguna baru berjaya ditambah.');
+        return redirect()->to($this->urlSenarai())->with('success', 'Pengguna baru berjaya ditambah.');
     }
 
 
@@ -148,7 +156,13 @@ class UserController extends Controller
         $this->pastikanBolehUrus($user);
         $user->delete();
 
-        return redirect()->route('admin.pengguna.index')->with('success', 'Pengguna berjaya dipadam.');
+        return redirect()->to($this->urlSenarai())->with('success', 'Pengguna berjaya dipadam.');
+    }
+
+    /** Selepas tambah / padam, kembali ke seksyen Pengguna dalam Pengurusan */
+    private function urlSenarai(): string
+    {
+        return route('pengurusan.index', ['seksyen' => 'pengguna']);
     }
 
 }

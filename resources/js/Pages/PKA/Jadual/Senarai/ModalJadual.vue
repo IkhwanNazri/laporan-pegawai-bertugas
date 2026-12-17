@@ -89,24 +89,24 @@ onBeforeUnmount(() => {
                     <button v-for="j in pilihanJenis" :key="j.kunci" type="button" role="tab" :aria-selected="jenis === j.kunci"
                         @click="jenis = j.kunci" :class="['segmen-item', { aktif: jenis === j.kunci }]">{{ j.label }}</button>
                 </div>
-                <div class="ml-auto flex items-center">
+                <div class="ml-auto flex items-center butang-putih p-0.5">
                     <button type="button" class="butang-bulat" @click="bulan = tambahBulan(bulan, -1)" aria-label="Bulan sebelum">
                         <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5 8.25 12l7.5-7.5" />
                         </svg>
                     </button>
-                    <p class="w-32 text-center text-[15px] font-medium capitalize text-[#1C1A22]" aria-live="polite">{{ labelBulan(bulan) }}</p>
+                    <p class=" text-center text-[15px] font-medium capitalize text-[#1C1A22]" aria-live="polite">{{ labelBulan(bulan) }}</p>
                     <button type="button" class="butang-bulat" @click="bulan = tambahBulan(bulan, 1)" aria-label="Bulan seterusnya">
                         <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
                             <path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
                         </svg>
                     </button>
-                    <button ref="butangTutup" type="button" @click="tutup" aria-label="Tutup" class="butang-bulat ml-1">
-                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
-                        </svg>
-                    </button>
                 </div>
+                <button ref="butangTutup" type="button" @click="tutup" aria-label="Tutup" class="butang-bulat ml-1">
+                    <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" aria-hidden="true">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+                    </svg>
+                </button>
             </div>
 
             <!-- Borang A4 -->
@@ -126,13 +126,13 @@ onBeforeUnmount(() => {
                 <p class="hidden sm:flex items-center gap-2 text-[13px] text-[#6B6675]">
                     <span class="h-3 w-4 rounded-[3px] border-l-[3px] border-[#7A3FD1] bg-[#F3EEFC]"></span>Baris pegawai ini
                 </p>
-                <a :href="urlPdf" class="ml-auto inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-[14px] font-medium text-[#7A3FD1] hover:bg-[#F3EEFC]">
+                <a :href="urlPdf" class="ml-auto inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-[14px] font-medium butang-merah hover:bg-[#F3EEFC]">
                     <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3" />
                     </svg>
                     Muat turun PDF
                 </a>
-                <button type="button" @click="tutup" class="inline-flex h-10 items-center rounded-full bg-[#7A3FD1] px-5 text-[14px] font-medium text-white hover:bg-[#6B33C2]">Tutup</button>
+                <!-- <button type="button" @click="tutup" class="inline-flex h-10 items-center rounded-full bg-[#7A3FD1] px-5 text-[14px] font-medium text-white hover:bg-[#6B33C2]">Tutup</button> -->
             </footer>
         </section>
     </div>

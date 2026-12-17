@@ -12,6 +12,7 @@ const props = defineProps({
     jaduals: { type: Array, default: () => [] }, // paparan mobile Pegawai Bertugas
     susunan: { type: Object, default: null }, // susunan kad pilihan pengguna
     kadSendiri: { type: Array, default: () => [] }, // kad tersuai (Tetapan) PKA & Admin
+    kadDipadam: { type: Array, default: () => [] }, // kad tersuai yang dipadam (soft delete)
 })
 
 const user = computed(() => usePage().props.auth?.user)
@@ -25,6 +26,6 @@ const paparanMobile = computed(() => user.value?.role === 'pegawai_bertugas' && 
     <UserMobile v-if="paparanMobile" :user="user" :jaduals="jaduals" />
 
     <AppLayout v-else>
-        <PapanPemuka :papan="papan" :user="user" :susunan="susunan" :kad-sendiri="kadSendiri" />
+        <PapanPemuka :papan="papan" :user="user" :susunan="susunan" :kad-sendiri="kadSendiri" :kad-dipadam="kadDipadam" />
     </AppLayout>
 </template>

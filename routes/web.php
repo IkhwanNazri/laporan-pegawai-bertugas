@@ -136,7 +136,13 @@ Route::middleware(['auth', 'role:penolong_pegawai_keselamatan_jabatan'])
         Route::post('/pengesahan/{id}', [PpkjPengesahanController::class, 'sahkan'])->name('pengesahan.sahkan');
 
 
-        Route::get('/isu', [PpkjPengesahanController::class, 'index'])->name('isu.index');
+        Route::get('/isu', [PpkjPengesahanController::class, 'isu'])->name('isu.index');
+
+        // Demo SPB 9/12/2026 perkara 2a: PPKJ sediakan templat surat lantikan PKA bahagian sendiri
+        Route::patch('/templat-surat/{templat}/aktifkan', [TemplatSuratController::class, 'aktifkan'])->name('templat-surat.aktifkan');
+        Route::get('/templat-surat/{templat}/pratonton', [TemplatSuratController::class, 'pratonton'])->name('templat-surat.pratonton');
+        Route::resource('templat-surat', TemplatSuratController::class)
+            ->parameters(['templat-surat' => 'templat'])->except(['show']);
 
 });
 
@@ -208,10 +214,20 @@ Route::middleware(['auth', 'role:superadmin,admin'])
 
         // Templat surat lantikan (CMS)
         Route::patch('/surat-lantikan/{templat}/aktifkan', [TemplatSuratController::class, 'aktifkan'])->name('surat-lantikan.aktifkan');
+        Route::patch('/surat-lantikan/{templat}/no-rujukan', [TemplatSuratController::class, 'noRujukan'])->name('surat-lantikan.no-rujukan');
         Route::get('/surat-lantikan/{templat}/pratonton', [TemplatSuratController::class, 'pratonton'])->name('surat-lantikan.pratonton');
         Route::resource('surat-lantikan', TemplatSuratController::class)
             ->parameters(['surat-lantikan' => 'templat'])->except(['show']);
 });
+
+// Muat turun laporan (Demo SPB 9/12/2026 perkara 9): pematuhan jadual & laporan harian, ikut skop peranan
+Route::middleware(['auth', 'role:superadmin,admin,pegawai_keselamatan_aras,penolong_pegawai_keselamatan_jabatan'])
+    ->prefix('muat-turun-laporan')->name('muat-turun.')
+    ->controller(\App\Http\Controllers\LaporanMuatTurunController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::get('/pematuhan', 'pematuhan')->name('pematuhan');
+        Route::get('/harian', 'harian')->name('harian');
+    });
 
 // Tetapan (PKA & Admin): profil, kad tersuai papan pemuka, peringatan automatik
 Route::middleware(['auth', 'role:pegawai_keselamatan_aras,admin'])
@@ -221,7 +237,17 @@ Route::middleware(['auth', 'role:pegawai_keselamatan_aras,admin'])
         Route::post('/kad', 'store')->name('kad.store');
         Route::patch('/kad/{kad}', 'update')->name('kad.update');
         Route::delete('/kad/{kad}', 'destroy')->name('kad.destroy');
+        Route::patch('/kad/{kad}/pulih', 'pulih')->withTrashed()->name('kad.pulih');
+        Route::delete('/kad/{kad}/kekal', 'padamKekal')->withTrashed()->name('kad.kekal');
         Route::patch('/peringatan', 'simpanPeringatan')->name('peringatan');
+    });
+// Pengurusan (Superadmin & Admin): bahagian, pengguna, lantikan PPKJ & PKA, surat lantikan.
+// Seksyen dipilih melalui ?seksyen=bahagian|pengguna|lantikan|surat (&jenis=ppkj|pka untuk lantikan).
+// Tindakan tambah/edit/padam dibuat melalui route /admin/... sedia ada (lihat seksyen 5).
+Route::middleware(['auth', 'role:superadmin,admin'])
+    ->prefix('pengurusan')->name('pengurusan.')
+    ->controller(\App\Http\Controllers\PengurusanController::class)->group(function () {
+        Route::get('/', 'index')->name('index');
     });
 
 // Surat lantikan: PKA / PPKJ lihat & muat naik pengesahan; muat turun (Admin atau pemilik)

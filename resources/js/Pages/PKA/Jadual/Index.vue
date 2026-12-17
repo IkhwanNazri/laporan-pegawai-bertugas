@@ -350,7 +350,10 @@ const pilih = 'kawalan-elok'
 
 
                                 <td class="px-4 py-4 text-center">
-                                    <form v-if="jadual.email" :id="`reminder-form-${jadual.id}`"
+                                    <span v-if="jadual.selesai"
+                                        class="inline-flex items-center px-2.5 py-1.5 rounded-lg bg-green-100 text-green-700 text-sm font-semibold whitespace-nowrap">
+                                        Selesai</span>
+                                    <form v-else-if="jadual.email" :id="`reminder-form-${jadual.id}`"
                                         :action="`/pka/jadual/${jadual.id}/reminder`" method="POST" class="inline">
                                         <input type="hidden" name="_token" :value="csrfToken">
                                         <button type="button" @click="sendReminder(jadual)"

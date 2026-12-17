@@ -30,7 +30,7 @@
                             @forelse($laporans as $laporan)
                                 <tr class="hover:bg-gray-50">
                                     <td class="p-3 font-semibold text-purple-900">{{ $laporan->kod_laporan }}</td>
-                                    <td class="p-3">{{ \Carbon\Carbon::parse($laporan->jadual->tarikh)->format('d/m/Y') }}</td>
+                                    <td class="p-3">{{ \Carbon\Carbon::parse($laporan->tarikh_laporan ?? $laporan->jadual->tarikh)->format('d/m/Y') }}</td>
                                     <td class="p-3">{{ $laporan->jadual->bahagian->kod_bahagian ?? '-' }} (Aras {{ $laporan->jadual->aras }})</td>
                                     <td class="p-3 text-gray-600">
                                         {{ Str::limit($laporan->ulasan ?? 'Tiada ulasan', 60) }}

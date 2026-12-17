@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import { useForm, usePage } from '@inertiajs/vue3'
+import { Link, useForm, usePage } from '@inertiajs/vue3'
 import AppLayout from '../../../Layouts/AppLayout.vue'
 import Pagination from '../../Components/Pagination.vue'
 import LaporanMobile from './LaporanMobile.vue'
@@ -40,6 +40,7 @@ const badge = {
                             <th class="p-3">Kod Laporan</th>
                             <th class="p-3">Tarikh Tugas</th>
                             <th class="p-3">Bahagian / Aras</th>
+                            <th class="p-3">Pegawai / Dihantar oleh</th>
                             <th class="p-3 w-1/3">Ulasan Saya</th>
                             <th class="p-3 text-center">Status Laporan</th>
                         </tr>
@@ -47,12 +48,25 @@ const badge = {
                     <tbody class="divide-y divide-gray-100 text-sm">
                         <tr v-for="l in laporans.data" :key="l.id" class="hover:bg-white/40">
                             <td class="p-3 font-semibold text-purple-900">{{ l.kod_laporan }}</td>
-                            <td class="p-3">{{ formatTarikh(l.jadual?.tarikh) }}</td>
+                            <td class="p-3">{{ formatTarikh(l.tarikh_laporan ?? l.jadual?.tarikh) }}</td>
                             <td class="p-3">{{ l.jadual?.bahagian?.kod_bahagian ?? '-' }} (Aras {{ l.jadual?.aras }})</td>
+                            <!-- Wakil menghantar bagi pihak pegawai bertugas: nama pegawai asal kekal sebagai yang bertugas -->
+                            <td class="p-3">
+                                <p class="font-medium uppercase">{{ l.jadual?.pegawai?.name ?? '-' }}</p>
+                                <p v-if="l.penghantar && l.penghantar.id !== l.jadual?.user_id" class="text-xs text-gray-500">
+                                    Dihantar oleh wakil: {{ l.penghantar.name }}</p>
+                            </td>
                             <td class="p-3 text-gray-600">{{ ringkas(l.ulasan) }}</td>
 
                             <td class="p-3 text-center align-middle border-l border-gray-100">
-                                <span v-if="['dalam_proses', 'menunggu_pka'].includes(l.status_pengesahan)"
+                                <div v-if="l.status_pengesahan === 'draf'" class="flex flex-col items-center gap-1.5">
+                                    <span class="inline-flex px-3 py-1 text-xs font-medium border rounded-full text-gray-700 bg-gray-100 border-gray-200">Draf (belum dihantar)</span>
+                                    <Link :href="`/user/laporan/${l.id}/edit`"
+                                        class="inline-flex items-center gap-1 px-3 py-1 text-xs font-bold text-white bg-purple-600 rounded-full hover:bg-purple-700">
+                                        Sambung &amp; hantar →</Link>
+                                </div>
+
+                                <span v-else-if="['dalam_proses', 'menunggu_pka'].includes(l.status_pengesahan)"
                                     :class="['inline-flex px-3 py-1 text-xs font-medium border rounded-full', badge.pka]">
                                     Sedang Disemak (PKA)
                                 </span>
@@ -61,6 +75,8 @@ const badge = {
                                     :class="['inline-flex px-3 py-1 text-xs font-medium border rounded-full', badge.ppkj]">
                                     Dalam Semakan PPKJ
                                 </span>
+                                <Link v-if="l.status_pengesahan === 'dihantar_ppkj'" :href="`/user/laporan/${l.id}/edit`"
+                                    class="mt-1.5 block text-xs font-medium text-purple-700 underline">Kemas kini</Link>
 
                                 <span v-else-if="l.status_pengesahan === 'disahkan'"
                                     class="inline-flex px-3 py-1 text-xs font-medium text-indigo-800 bg-indigo-100 border border-indigo-200 rounded-full">
@@ -87,7 +103,7 @@ const badge = {
                         </tr>
 
                         <tr v-if="!laporans.data.length">
-                            <td colspan="5" class="p-8 text-center text-gray-400 font-medium">Tiada rekod laporan ditemui.</td>
+                            <td colspan="6" class="p-8 text-center text-gray-400 font-medium">Tiada rekod laporan ditemui.</td>
                         </tr>
                     </tbody>
                 </table>

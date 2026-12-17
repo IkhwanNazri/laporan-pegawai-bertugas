@@ -87,6 +87,19 @@
         Kementerian Perpaduan Negara
     </div>
 
+    {{-- s.k. (salinan makluman), Demo SPB 9/12/2026 perkara 2c --}}
+    @if (! empty($surat['salinan_kepada']))
+        <table class="sk" cellpadding="0" cellspacing="0" style="margin-top:22px; font-size:10.5pt;">
+            @foreach ($surat['salinan_kepada'] as $i => $penerima)
+                <tr>
+                    <td style="width:34px; vertical-align:top;">{{ $i === 0 ? 's.k.' : '' }}</td>
+                    <td style="width:22px; vertical-align:top;">{{ count($surat['salinan_kepada']) > 1 ? ($i + 1) . '.' : '' }}</td>
+                    <td style="vertical-align:top;">{{ $penerima }}</td>
+                </tr>
+            @endforeach
+        </table>
+    @endif
+
     @if ($surat['akuan_penerimaan'])
         <div class="akuan">
             <strong>AKUAN PENERIMAAN LANTIKAN</strong>

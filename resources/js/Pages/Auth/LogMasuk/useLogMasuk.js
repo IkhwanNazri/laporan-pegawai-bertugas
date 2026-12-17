@@ -23,13 +23,15 @@ export const sediakanLogMasuk = (props) => {
 
     // Loading kekal sehingga halaman seterusnya dimuatkan; hilang jika log masuk gagal
     const loggingIn = ref(false)
+    const JEDA_LOADING_MS = 1500 // supaya ketiga-tiga bar loading sempat penuh sebelum halaman bertukar
     const submit = () => {
+        if (loggingIn.value) return
         loggingIn.value = true
-        form.post('/login', {
+        setTimeout(() => form.post('/login', {
             onError: () => { loggingIn.value = false },
             onCancel: () => { loggingIn.value = false },
             onFinish: () => form.reset('password'),
-        })
+        }), JEDA_LOADING_MS)
     }
 
     // ---------------- Popup: aktifkan akaun / lupa kata laluan ----------------

@@ -57,7 +57,7 @@ const pengguna = computed(() => usePage().props.auth?.user)
                             <span class="min-w-0 flex-1">
                                 <span class="block truncate text-[11px] font-medium text-[#3A3546]">{{
                                     pegawaiGanti?.name ?? 'Tiada ganti' }}</span>
-                                <span class="mt-0.5 block text-[9px] text-[#9A95A3]">Pegawai ganti</span>
+                                <span class="mt-0.5 block text-[9px] text-[#9A95A3]">Wakil / pegawai ganti</span>
                             </span>
                         </div>
                     </div>

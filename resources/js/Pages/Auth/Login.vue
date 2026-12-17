@@ -4,7 +4,7 @@
  * State & logik: LogMasuk/useLogMasuk.js. Gaya: LogMasuk/log-masuk.css.
  */
 import { Head } from '@inertiajs/vue3'
-import LoadingLogo from './LoadingLogo.vue'
+import LoadingGlobal from '../Components/LoadingGlobal.vue'
 import BorangLogMasuk from './LogMasuk/BorangLogMasuk.vue'
 import HeroLogMasuk from './LogMasuk/HeroLogMasuk.vue'
 import KepalaMudahAlih from './LogMasuk/KepalaMudahAlih.vue'
@@ -32,7 +32,7 @@ const { loggingIn, paparSalin } = sediakanLogMasuk(props)
 
     <div class="login-page relative min-h-screen overflow-hidden text-gray-900">
         <LatarLogMasuk />
-        <LoadingLogo :show="loggingIn" />
+        <LoadingGlobal :show="loggingIn" />
 
         <main class="relative z-10 min-h-screen w-full flex items-center justify-center px-4 py-10 lg:px-12">
             <div class="w-full max-w-7xl grid lg:grid-cols-2 gap-10 lg:gap-16 items-center">

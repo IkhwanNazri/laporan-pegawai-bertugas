@@ -2,7 +2,7 @@
 /**
  * Tetapan > Peringatan automatik (PKA).
  * Sistem e-mel pegawai bertugas N hari bekerja sebelum tarikh tugas, pada masa dipilih.
- * Dijalankan oleh command `jadual:peringatan-auto` (setiap 30 minit, hari bekerja).
+ * Dijalankan oleh command `jadual:peringatan-auto` (setiap minit, hari bekerja; penjadual `php artisan schedule:work` mesti hidup).
  */
 import { computed } from 'vue'
 import { useForm } from '@inertiajs/vue3'
@@ -26,10 +26,32 @@ const PILIHAN_HARI = [
     { nilai: 3, label: '3 hari' },
 ]
 
-// 07:00 hingga 17:30, setiap 30 minit
-const SLOT_MASA = Array.from({ length: 22 }, (_, i) => {
-    const jam = 7 + Math.floor(i / 2)
-    return `${String(jam).padStart(2, '0')}:${i % 2 ? '30' : '00'}`
+const pad = (n) => String(n).padStart(2, '0')
+// Jam 07 hingga 17, minit 00 hingga 59 (dipilih berasingan)
+// Nilai disimpan 24 jam (untuk pelayan); dipapar 12 jam + AM/PM. Julat sah: 07:00 AM hingga 05:59 PM.
+const JAM_AM = [7, 8, 9, 10, 11]
+const JAM_PM = [12, 1, 2, 3, 4, 5]
+const MINIT = Array.from({ length: 60 }, (_, i) => pad(i))
+const jam24 = computed(() => Number(borang.masa.slice(0, 2)))
+const ampm = computed({
+    get: () => (jam24.value < 12 ? 'AM' : 'PM'),
+    set: (v) => {
+        if (v === ampm.value) return
+        // Kekalkan jam yang sama jika sah dalam tempoh baharu, jika tidak guna jam pertama.
+        const j12 = jam24.value % 12 || 12
+        const sah = v === 'AM' ? JAM_AM : JAM_PM
+        const j = sah.includes(j12) ? j12 : sah[0]
+        borang.masa = `${pad(v === 'AM' ? j : j % 12 + 12)}:${borang.masa.slice(3, 5)}`
+    },
+})
+const senaraiJam = computed(() => (ampm.value === 'AM' ? JAM_AM : JAM_PM))
+const jam = computed({
+    get: () => jam24.value % 12 || 12,
+    set: (v) => (borang.masa = `${pad(ampm.value === 'AM' ? v : v % 12 + 12)}:${borang.masa.slice(3, 5)}`),
+})
+const minit = computed({
+    get: () => borang.masa.slice(3, 5),
+    set: (v) => (borang.masa = `${borang.masa.slice(0, 2)}:${v}`),
 })
 const labelMasa = (hhmm) => {
     const [j, m] = hhmm.split(':').map(Number)
@@ -38,7 +60,6 @@ const labelMasa = (hhmm) => {
 }
 
 const NAMA_HARI = ['Ahad', 'Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat', 'Sabtu']
-const pad = (n) => String(n).padStart(2, '0')
 const keTarikh = (ymd) => { const [y, m, d] = ymd.split('-').map(Number); return new Date(y, m - 1, d) }
 const fmt = (t) => `${pad(t.getDate())}/${pad(t.getMonth() + 1)}/${t.getFullYear()}`
 
@@ -105,15 +126,25 @@ const terakhir = computed(() => {
                     </div>
                 </div>
 
-                <label class="flex flex-wrap items-center justify-between gap-3 py-4">
-                    <span>
-                        <span class="block text-[14px] font-medium">Masa</span>
-                        <span class="block text-[12px] text-[#8E89A6]">Waktu Malaysia</span>
-                    </span>
-                    <select v-model="borang.masa" class="kawalan-elok !w-44">
-                        <option v-for="s in SLOT_MASA" :key="s" :value="s">{{ labelMasa(s) }}</option>
-                    </select>
-                </label>
+                <div class="flex flex-wrap items-center justify-between gap-3 py-4">
+                    <div>
+                        <p class="text-[14px] font-medium">Masa</p>
+                        <p class="text-[12px] text-[#8E89A6]">Pilih jam dan minit.</p>
+                    </div>
+                    <div class="flex items-center gap-2" role="group" aria-label="Masa">
+                        <select v-model="jam" class="kawalan-elok !w-20 tabular-nums" aria-label="Jam">
+                            <option v-for="j in senaraiJam" :key="j" :value="j">{{ pad(j) }}</option>
+                        </select>
+                        <span class="text-[#8E89A6] font-semibold" aria-hidden="true">:</span>
+                        <select v-model="minit" class="kawalan-elok !w-20 tabular-nums" aria-label="Minit">
+                            <option v-for="m in MINIT" :key="m" :value="m">{{ m }}</option>
+                        </select>
+                        <select v-model="ampm" class="kawalan-elok !w-20" aria-label="AM atau PM">
+                            <option value="AM">AM</option>
+                            <option value="PM">PM</option>
+                        </select>
+                    </div>
+                </div>
                 <p v-if="borang.errors.masa" class="pb-2 text-[12px] text-red-600">{{ borang.errors.masa }}</p>
             </fieldset>
 

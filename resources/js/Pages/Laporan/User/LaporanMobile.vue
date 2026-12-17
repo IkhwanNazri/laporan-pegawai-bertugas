@@ -28,10 +28,11 @@ const masaHantar = (l) => l.dihantar_pada
 // ---------------- Status ----------------
 const KUMPULAN = {
     semakan: ['dalam_proses', 'menunggu_pka', 'dihantar_ppkj', 'dihantar', 'disahkan'],
-    tindakan: ['menunggu_tindakan_user'],
+    tindakan: ['menunggu_tindakan_user', 'draf'],
     selesai: ['selesai'],
 }
 const STATUS = {
+    draf: { label: 'Draf (belum dihantar)', kelas: 'bg-gray-100 text-gray-700', langkah: 0 },
     dalam_proses: { label: 'Menunggu semakan PKA', kelas: 'bg-amber-100 text-amber-700', langkah: 1 },
     menunggu_pka: { label: 'Menunggu semakan PKA', kelas: 'bg-amber-100 text-amber-700', langkah: 1 },
     dihantar_ppkj: { label: 'Dalam semakan PPKJ', kelas: 'bg-blue-100 text-blue-700', langkah: 2 },
@@ -194,6 +195,13 @@ const hantarSemula = () => borang.patch(`/user/laporan/${dipilih.value.id}/updat
 
                 <p :class="['rounded-xl px-3 py-2 text-center text-[13px] font-semibold', status(dipilih).kelas]">
                     {{ status(dipilih).label }}
+                </p>
+                <a v-if="['draf', 'dihantar_ppkj'].includes(dipilih.status)" :href="`/user/laporan/${dipilih.id}/edit`"
+                    class="flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-blue-600 to-violet-800 py-3 text-[14px] font-semibold text-white">
+                    {{ dipilih.status === 'draf' ? 'Sambung & hantar ke PPKJ' : 'Kemas kini laporan' }}
+                </a>
+                <p v-if="dipilih.dihantar_oleh && dipilih.dihantar_oleh !== dipilih.pegawai" class="text-center text-[12px] text-[#5a6a85]">
+                    Pegawai bertugas: {{ dipilih.pegawai }} · dihantar oleh wakil {{ dipilih.dihantar_oleh }}
                 </p>
 
                 <dl class="divide-y divide-[#eef2f7] rounded-2xl bg-[#f3f6fb] px-4">

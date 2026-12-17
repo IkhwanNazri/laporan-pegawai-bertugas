@@ -125,11 +125,21 @@ Schedule::command('laporan:peringatan-ppkj')->weekdays()->dailyAt('10:00')->time
 // bertugas N hari bekerja sebelum tarikh tugas, pada masa yang dipilih PKA. Setiap jadual sekali sahaja.
 Artisan::command('jadual:peringatan-auto', function () {
     $kini = now('Asia/Kuala_Lumpur');
-    $slot = $kini->copy()->minute($kini->minute < 30 ? 0 : 30)->format('H:i');
+    $slot = $kini->format('H:i');
     $jumlah = 0;
 
+    // Masa tepat ikut minit. Jika penjadual terlewat, masih dihantar dalam 30 minit selepas masa dipilih
+    // (setiap jadual hanya sekali kerana peringatan_auto_pada).
     $pkas = User::where('role', 'pegawai_keselamatan_aras')->whereNotNull('tetapan_peringatan')->get()
-        ->filter(fn (User $u) => $u->peringatanAuto()['aktif'] && $u->peringatanAuto()['masa'] === $slot);
+        ->filter(function (User $u) use ($kini) {
+            $t = $u->peringatanAuto();
+            if (! $t['aktif']) {
+                return false;
+            }
+            $masa = $kini->copy()->setTimeFromTimeString($t['masa']);
+
+            return $kini->greaterThanOrEqualTo($masa) && $masa->diffInMinutes($kini) <= 30;
+        });
 
     foreach ($pkas as $pka) {
         $t = $pka->peringatanAuto();
@@ -152,6 +162,10 @@ Artisan::command('jadual:peringatan-auto', function () {
             $jadual->update(['peringatan_auto_pada' => now()]);
         }
 
+        if ($jaduals->isEmpty()) {
+            continue; // tiada apa dihantar: jangan timpa rekod "kali terakhir"
+        }
+
         $pka->update(['tetapan_peringatan' => [...$t, 'terakhir' => [
             'pada' => $kini->toDateTimeString(),
             'tarikh_tugas' => $tarikh,
@@ -164,4 +178,4 @@ Artisan::command('jadual:peringatan-auto', function () {
     $this->info("$jumlah peringatan automatik dihantar ({$pkas->count()} PKA, slot $slot).");
 })->purpose('Peringatan automatik PKA: e-mel jadual kepada pegawai sebelum tarikh tugas');
 
-Schedule::command('jadual:peringatan-auto')->weekdays()->everyThirtyMinutes()->timezone('Asia/Kuala_Lumpur');
+Schedule::command('jadual:peringatan-auto')->weekdays()->everyMinute()->timezone('Asia/Kuala_Lumpur');

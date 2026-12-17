@@ -11,22 +11,25 @@ import { faTrashCan, faPenToSquare, faEye } from '@fortawesome/free-solid-svg-ic
 import ChipPilihan from '../../Components/ChipPilihan.vue'
 import ChipKalendar from '../../Components/ChipKalendar.vue'
 import SelTindakan from './SelTindakan.vue'
+import ModalMuatTurun from '../Komponen/ModalMuatTurun.vue'
 
 const props = defineProps({
     laporans: { type: Object, required: true },
     kiraan: { type: Object, default: () => ({}) },
     tapis: { type: Object, default: () => ({ tab: 'semua', cari: '' }) },
     bahagians: { type: Array, default: () => [] },
+    muatTurun: { type: Object, default: null }, // pilihan section muat turun laporan
 })
 
 const { sahkan: sahkanModal } = useSahkan()
+const bukaMuatTurun = ref(false)
 
 // ---------------- Tab & carian ----------------
 const TAB = [
     { kunci: 'semua', label: 'Semua' },
     { kunci: 'menunggu_ppkj', label: 'Menunggu PPKJ' },
-    { kunci: 'sudah_bertindak', label: 'Sudah Bertindak' },
-    { kunci: 'belum_bertindak', label: 'Belum bertindak' },
+    // { kunci: 'sudah_bertindak', label: 'Sudah Bertindak' },
+    { kunci: 'sedang_bertindak', label: 'Sedang Bertindak' },
     { kunci: 'selesai', label: 'Selesai' },
 ]
 const cari = ref(props.tapis.cari ?? '')
@@ -140,10 +143,19 @@ const hantarPpkj = async (id) => {
                         }}</span>
                 </button>
         </div>
+        <div class="infline-flex gap-3 space-x-2">
+
+
             <Link href="/pka/jadual"
                 class="inline-flex px-5 py-2.5 butang-kilat text-sm font-medium rounded-full hover:bg-purple-800 shadow-md">
                 + Tambah Laporan
             </Link>
+            <!-- Demo SPB 9/12/2026 perkara 9: laporan pematuhan & laporan harian -->
+            <button v-if="muatTurun" type="button" @click="bukaMuatTurun = true"
+                class="inline-flex px-5 py-2.5 text-sm font-medium butang-merah hover:bg-purple-50 shadow-md">
+                ⤓ Muat Turun Laporan
+            </button>
+        </div>
         </div>
 
         <div class="kad-kaca p-6">
@@ -206,8 +218,9 @@ const hantarPpkj = async (id) => {
                                     class="rounded border-gray-300 text-purple-700 focus:ring-purple-500" /></td>
                             <td class="p-3 align-top font-semibold text-purple-900 whitespace-nowrap">{{ l.kod_laporan
                             }}</td>
-                            <td class="p-3 align-top whitespace-nowrap">{{ formatTarikh(l.jadual?.tarikh) }}</td>
-                            <td class="p-3 align-top">{{ l.jadual?.pegawai?.name ?? '-' }}</td>
+                            <td class="p-3 align-top whitespace-nowrap">{{ formatTarikh(l.tarikh_laporan ?? l.jadual?.tarikh) }}</td>
+                            <td class="p-3 align-top">{{ l.jadual?.pegawai?.name ?? '-' }}
+                                <p v-if="l.penghantar && l.penghantar.id !== l.jadual?.user_id" class="text-xs text-gray-500">Dihantar oleh wakil: {{ l.penghantar.name }}</p></td>
                             <td class="p-3 align-top">{{ l.jadual?.bahagian?.kod_bahagian ?? '-' }} ({{ l.jadual?.aras
                             }})</td>
                             <td class="p-3 align-top text-gray-600">{{ ringkas(l.ulasan) }}</td>
@@ -243,6 +256,8 @@ const hantarPpkj = async (id) => {
             <Pagination :links="laporans.links" />
         </div>
 
+        <ModalMuatTurun v-if="muatTurun" v-model="bukaMuatTurun" :bahagians="muatTurun.bahagians" :lalai="muatTurun.lalai" />
+
         <!-- Modal pratonton laporan penuh -->
         <Teleport to="body">
             <div v-if="dilihat" class="fixed inset-0 z-[70] flex items-center justify-center p-4"
@@ -272,7 +287,7 @@ const hantarPpkj = async (id) => {
                     <h2 id="tajuk-edit" class="text-lg font-semibold text-gray-900">Edit laporan {{ diedit.kod_laporan
                     }}</h2>
                     <p class="mt-1 text-[13px] text-gray-500">{{ diedit.jadual?.pegawai?.name ?? '-' }} · {{
-                        formatTarikh(diedit.jadual?.tarikh) }}</p>
+                        formatTarikh(diedit.tarikh_laporan ?? diedit.jadual?.tarikh) }}</p>
 
                     <label class="block mt-4 text-[13px] font-medium text-gray-700">Status tindakan PKA
                         <select v-model="borangEdit.status_tindakan_pka"

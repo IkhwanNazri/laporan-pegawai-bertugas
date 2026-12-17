@@ -78,6 +78,53 @@
     background: linear-gradient(145deg, #FB7185 0%, #E11D48 55%, #BE123C 100%);
     box-shadow: inset 0 -4px 10px rgba(0, 0, 0, .18), inset 0 2px 5px rgba(255, 255, 255, .45), 0 10px 20px -10px rgba(190, 18, 60, .8);
     transition: transform 150ms ease-out, filter 200ms ease, box-shadow 200ms ease;
+
+
+}
+ .butang-hijau {
+    @apply relative isolate inline-flex items-center justify-center gap-2 overflow-hidden rounded-full px-5 py-2.5 text-sm font-semibold text-white;
+
+    background: linear-gradient(
+        180deg,
+        #4ADE80 0%,
+        #16A34A 50%,
+        #15803D 100%
+    );
+
+    box-shadow:
+        inset 0 -4px 8px rgba(0, 0, 0, .2),
+        inset 0 2px 4px rgba(255, 255, 255, .35),
+        0 8px 16px rgba(22, 163, 74, .35);
+
+    transition: all 200ms ease;
+}
+
+/* Glossy highlight */
+.butang-hijau::before {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 7px;
+    right: 7px;
+    height: 45%;
+    border-radius: 9999px;
+
+    background: linear-gradient(
+        180deg,
+        rgba(255, 255, 255, .55),
+        rgba(255, 255, 255, .08)
+    );
+
+    pointer-events: none;
+}
+
+.butang-hijau:hover {
+    filter: brightness(1.08);
+    transform: translateY(-1px);
+}
+
+.butang-hijau:active {
+    transform: translateY(1px);
 }
 
 /* Kilauan di bahagian atas */
@@ -200,3 +247,31 @@
     }
 }
 
+
+/* Lencana status bertab penanda buku (tab berwarna + ikon + plat putih).
+   Guna satu kelas: <span class="lencana-menunggu">Menunggu pengesahan</span>
+   Variasi: lencana-menunggu (kuning, jam) · lencana-sah (hijau, tanda semak). */
+@layer components {
+    .lencana-menunggu,
+    .lencana-sah {
+        --warna: #f2a900;
+        --ikon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7.5V12l3 2'/%3E%3C/svg%3E");
+        @apply relative inline-flex min-h-[32px] flex-none items-center rounded-[7px] border border-[#e4e1ec] bg-green-100 py-[3px] pl-[44px] pr-3 text-[13px] font-semibold text-[#1f1b2e];
+    }
+    .lencana-sah {
+        --warna: #15803d;
+        --ikon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+    }
+    .lencana-menunggu::before,
+    .lencana-sah::before {
+        content: '';
+        position: absolute; left: -1px; top: -3px; bottom: -3px; width: 34px;
+        background: var(--ikon) center calc(50% - 2px) / 17px no-repeat, var(--warna);
+        border-radius: 7px 0 0 0;
+        clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 5px), 0 100%);
+    }
+    .dark .lencana-menunggu,
+    .dark .lencana-sah {
+        @apply border-white/10 bg-[#2a2540] text-white;
+    }
+}

@@ -10,10 +10,12 @@ import BottomSheet from '../../Components/BottomSheet.vue'
 import HiasanBawah from '../../Components/HiasanBawah.vue'
 import MobileBottomNav from '../../Components/MobileBottomNav.vue'
 import PilihPengganti from './PilihPengganti.vue'
+import JadualAras from './JadualAras.vue'
 
 const props = defineProps({
     senarai: { type: Array, default: () => [] },
     calonPengganti: { type: Object, default: () => ({}) },
+    jadualAras: { type: Object, default: null },
 })
 
 // ---------------- Tarikh ----------------
@@ -86,8 +88,9 @@ const STATUS = {
     selesai: { label: 'Selesai', kelas: 'bg-emerald-100 text-emerald-700' },
     ditolak: { label: 'Ditolak', kelas: 'bg-red-100 text-red-700' },
 }
-const statusLaporan = (j) => j.status_laporan ? (STATUS[j.status_laporan] ?? { label: 'Dihantar', kelas: 'bg-blue-100 text-blue-700' }) : null
-const bolehIsi = (j) => !j.status_laporan && keTarikh(j.tarikh_mula) <= hariIni
+// Mingguan: 1 hari = 1 laporan; status hanya dipapar bila tiada hari yang perlu diisi
+const statusLaporan = (j) => j.boleh_isi ? null : j.status_laporan ? (STATUS[j.status_laporan] ?? { label: 'Dihantar', kelas: 'bg-blue-100 text-blue-700' }) : null
+const bolehIsi = (j) => j.jenis === 'mingguan' ? j.boleh_isi : (!j.status_laporan && keTarikh(j.tarikh_mula) <= hariIni)
 const lokasi = (j) => [`Aras ${j.aras}`, j.kod_bahagian].filter(Boolean).join(' · ')
 const bakiHari = (j) => {
     const hari = Math.round((keTarikh(j.tarikh_mula) - hariIni) / 86400000)
@@ -172,10 +175,11 @@ const bukaJadual = (j) => { dipilih.value = { tajuk: julatJadual(j), jadual: [j]
         </section>
 
         <!-- TAB -->
-        <div class="mt-5 grid grid-cols-2 gap-1 rounded-2xl bg-white p-1 shadow-[0_4px_12px_rgba(27,58,107,0.06)]"
+        <div :class="['mt-5 grid gap-1 rounded-2xl', jadualAras ? 'grid-cols-3' : 'grid-cols-2']" class="bg-white p-1 shadow-[0_4px_12px_rgba(27,58,107,0.06)]"
             role="tablist">
             <button
-                v-for="t in [{ k: 'akan', l: 'Akan datang', n: akanDatang.length }, { k: 'lepas', l: 'Lepas', n: lepas.length }]"
+                v-for="t in [{ k: 'akan', l: 'Akan datang', n: akanDatang.length }, { k: 'lepas', l: 'Lepas', n: lepas.length },
+                    ...(jadualAras ? [{ k: 'aras', l: 'Aras', n: jadualAras.senarai.length }] : [])]"
                 :key="t.k" type="button" role="tab" :aria-selected="tab === t.k" @click="tab = t.k"
                 :class="['rounded-xl py-2.5 text-[14px] font-semibold transition',
                     tab === t.k ? 'bg-gradient-to-r from-blue-600 to-violet-800 text-white shadow' : 'text-[#5a6a85]']">
@@ -183,8 +187,11 @@ const bukaJadual = (j) => { dipilih.value = { tajuk: julatJadual(j), jadual: [j]
             </button>
         </div>
 
+        <!-- Jadual sebulan bagi aras pegawai -->
+        <JadualAras v-if="tab === 'aras' && jadualAras" :data="jadualAras" mobile />
+
         <!-- SENARAI -->
-        <ul v-if="senaraiTab.length" class="mt-3 space-y-2.5">
+        <ul v-else-if="senaraiTab.length" class="mt-3 space-y-2.5">
             <li v-for="j in senaraiTab" :key="j.id">
                 <button type="button" @click="bukaJadual(j)"
                     class="flex w-full items-stretch gap-3 rounded-2xl bg-white p-3 text-left shadow-[0_4px_12px_rgba(27,58,107,0.06)] active:scale-[0.99] transition">
@@ -282,11 +289,14 @@ const bukaJadual = (j) => { dipilih.value = { tajuk: julatJadual(j), jadual: [j]
                 <PilihPengganti v-if="j.boleh_pilih_pengganti" mobile :jadual-id="j.id"
                     :calon="calonPengganti[j.bahagian_id] ?? []" :semasa="j.pegawai_ganti" />
 
+                <p v-if="j.jenis === 'mingguan'" class="text-center text-[12px] font-medium text-[#5a6a85]">
+                    {{ j.laporan_dihantar }}/{{ j.laporan_jumlah }} laporan harian dihantar
+                </p>
                 <p v-if="statusLaporan(j)"
                     :class="['rounded-xl px-3 py-2 text-center text-[13px] font-semibold', statusLaporan(j).kelas]">
                     Laporan: {{ statusLaporan(j).label }}
                 </p>
-                <a v-else-if="bolehIsi(j)" :href="`/user/laporan/mobile?jadual_id=${j.id}`"
+                <a v-else-if="bolehIsi(j)" :href="`/user/laporan/mobile?jadual_id=${j.id}${j.tarikh_isi ? `&tarikh=${j.tarikh_isi}` : ''}`"
                     class="flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-blue-600 to-violet-800 py-3 text-[14px] font-semibold text-white active:scale-[0.99]">
                     Isi Laporan Bertugas <font-awesome-icon icon="arrow-right" />
                 </a>

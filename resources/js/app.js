@@ -37,14 +37,14 @@ if (document.getElementById('app')) createInertiaApp({
             import.meta.glob('./Pages/**/*.vue')
         ),
 
-    // Bar kemajuan lalai dimatikan: diganti oleh LoadingGlobal (animasi folder KPN)
-    progress: false,
+    // Bar ungu nipis di atas, hanya bila halaman ambil lebih 250ms
+    progress: { delay: 250, color: '#7e22ce', showSpinner: false },
 
     setup({ el, App, props, plugin }) {
         createApp({
             // IslandNotifikasi: popup notifikasi gaya Dynamic Island (Pegawai Bertugas di telefon sahaja)
             // ModalSahkan: pengganti confirm()/alert() pelayar (lihat composables/useSahkan.js)
-            render: () => [h(App, props), h(IslandNotifikasi), h(IslandTindakan), h(ModalSahkan), h(LoadingGlobal)],
+            render: () => [h(App, props), h(LoadingGlobal), h(IslandNotifikasi), h(IslandTindakan), h(ModalSahkan)],
         })
             .use(plugin)
             .component('font-awesome-icon', FontAwesomeIcon)

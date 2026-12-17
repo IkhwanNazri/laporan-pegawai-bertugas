@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Jadual;
+use App\Models\LaporanBertugas;
 use App\Models\LogAudit;
 use App\Models\User;
 use App\Models\Bahagian;
@@ -63,7 +64,7 @@ class JadualPkaController extends Controller
 
         $query = Jadual::query()
             ->skopPka()
-            ->with(['bahagian', 'pegawai.personel', 'pegawaiGanti'])
+            ->with(['bahagian', 'pegawai.personel', 'pegawaiGanti', 'laporans:id,jadual_id,tarikh_laporan,status_pengesahan'])
             ->when($tapis['bulan'], function ($q, $bulan) {
                 [$tahun, $bln] = array_pad(explode('-', $bulan), 2, null);
                 $q->whereYear('tarikh', (int) $tahun)->whereMonth('tarikh', (int) $bln);
@@ -126,7 +127,15 @@ class JadualPkaController extends Controller
     /** Satu baris jadual untuk senarai & modal (format sama) */
     private function barisJadual(Jadual $j): array
     {
+        // Selesai: setiap hari bertugas sudah ada laporan yang dihantar (draf tidak dikira)
+        $hariDihantar = $j->laporans
+            ->where('status_pengesahan', '!=', LaporanBertugas::DRAF)
+            ->map(fn ($l) => Carbon::parse($l->tarikh_laporan)->toDateString())
+            ->all();
+        $selesai = array_diff($j->hariBertugas(), $hariDihantar) === [];
+
         return [
+            'selesai' => $selesai,
             'id' => $j->id,
             'jenis' => $j->jenis,
             'tarikh' => $j->tarikh,

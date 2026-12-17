@@ -29,7 +29,7 @@ const warna = { '/': 'bg-green-500 text-white border-green-500', X: 'bg-red-500 
                 <p><span class="font-semibold inline-block w-40">Aras:</span>{{ jadual.aras ?? '-' }}</p>
                 <p><span class="font-semibold inline-block w-40">Nama Pegawai:</span><span class="uppercase">{{
                     jadual.pegawai?.name ?? '-' }}</span></p>
-                <p><span class="font-semibold inline-block w-40">Tarikh:</span>{{ tarikhLaporan(jadual.tarikh) }}</p>
+                <p><span class="font-semibold inline-block w-40">Tarikh:</span>{{ tarikhLaporan(jadual.laporan?.tarikh_laporan ?? jadual.tarikh) }}</p>
                 <p><span class="font-semibold inline-block w-40">Kod Laporan:</span>{{ laporan().kod_laporan ?? '-' }}
                 </p>
             </div>

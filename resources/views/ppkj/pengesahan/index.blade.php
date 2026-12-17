@@ -38,7 +38,7 @@
                                     <p class="text-gray-600">
                                     Tarikh:
                                     <span class="font-semibold">
-                                        {{ $laporan->jadual?->tarikh ? \Carbon\Carbon::parse($laporan->jadual->tarikh)->format('d/m/Y') : '-' }}
+                                        {{ ($laporan->tarikh_laporan ?? $laporan->jadual?->tarikh) ? \Carbon\Carbon::parse($laporan->tarikh_laporan ?? $laporan->jadual->tarikh)->format('d/m/Y') : '-' }}
                                     </span>
                                 </p>
 

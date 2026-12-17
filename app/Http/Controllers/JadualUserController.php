@@ -18,24 +18,25 @@ class JadualUserController extends Controller
     /**
      * Paparkan senarai jadual untuk Pegawai Bertugas
      */
-    public function index()
+    public function index(Request $request)
     {
         // Ambil ID pengguna yang sedang log masuk
         $userId = Auth::id();
 
         // Hanya paparkan jadual di mana pegawai ini terlibat (sebagai pegawai atau pengganti)
-        $jaduals = Jadual::with(['bahagian', 'pegawai', 'pegawaiGanti','laporan'])
+        $jaduals = Jadual::with(['bahagian', 'pegawai', 'pegawaiGanti', 'laporan', 'laporans:id,jadual_id,tarikh_laporan'])
             ->where('user_id', $userId)
             ->orWhere('pegawai_ganti_id', $userId)
             ->orderBy('tarikh', 'desc')
             ->paginate(10);
 
         // Versi mobile: semua jadual (bilangan kecil bagi seorang pegawai) untuk kalendar & senarai
-        $senarai = Jadual::with(['bahagian', 'pegawai', 'pegawaiGanti', 'laporan'])
+        $senarai = Jadual::with(['bahagian', 'pegawai', 'pegawaiGanti', 'laporan', 'laporans:id,jadual_id,tarikh_laporan'])
             ->where(fn ($q) => $q->where('user_id', $userId)->orWhere('pegawai_ganti_id', $userId))
             ->orderBy('tarikh')
             ->get()
             ->map(fn (Jadual $j) => [
+                ...$this->kemajuanLaporan($j),
                 'id' => $j->id,
                 'jenis' => $j->jenis === 'mingguan' ? 'mingguan' : 'harian',
                 'tarikh' => $j->tarikh,
@@ -55,11 +56,14 @@ class JadualUserController extends Controller
         // Tambah maklumat untuk jadual desktop
         $jaduals->getCollection()->each(function (Jadual $j) use ($userId) {
             $j->boleh_pilih_pengganti = $this->bolehPilihPengganti($j, (int) $userId);
+            $j->forceFill($this->kemajuanLaporan($j));
+            $j->unsetRelation('laporans');
         });
 
         return Inertia::render('Jadual/User/Index', [
             'jaduals' => $jaduals,
             'senarai' => $senarai,
+            'jadualAras' => $this->jadualAras($request),
             'calonPengganti' => $this->calonPengganti($senarai->where('boleh_pilih_pengganti', true)->pluck('bahagian_id')->unique()),
         ]);
     }
@@ -104,6 +108,66 @@ class JadualUserController extends Controller
 
         return back()->with('success', "{$pengganti->name} dipilih sebagai pegawai pengganti dan PKA telah dimaklumkan."
             . ($emel ? ' E-mel telah dihantar kepada pengganti.' : ' (Pengganti tiada e-mel; makluman dihantar ke peti masuk sistem.)'));
+    }
+
+    /**
+     * Demo SPB 9/12/2026 perkara 4: Pegawai Bertugas boleh melihat jadual bertugas keseluruhan
+     * bagi sebulan, untuk aras sendiri sahaja. (Penapis wing kanan/kiri: belum, tiada data wing.)
+     * Aras: aras pengguna -> aras bahagian -> aras jadual terkini pegawai.
+     */
+    private function jadualAras(Request $request): array
+    {
+        $user = Auth::user()->loadMissing('bahagian');
+        $aras = $user->aras ?: $user->bahagian?->aras
+            ?: Jadual::where(fn ($q) => $q->where('user_id', $user->id)->orWhere('pegawai_ganti_id', $user->id))
+                ->latest('tarikh')->value('aras');
+
+        $bulan = preg_match('/^\d{4}-\d{2}$/', (string) $request->query('bulan')) ? $request->query('bulan') : now()->format('Y-m');
+        $awal = Carbon::parse("{$bulan}-01")->startOfMonth();
+        $akhir = $awal->copy()->endOfMonth();
+
+        $senarai = ! $aras ? collect() : Jadual::with(['pegawai:id,name', 'pegawaiGanti:id,name', 'bahagian:id,kod_bahagian,nama_bahagian'])
+            ->where('aras', $aras)
+            ->where(fn ($q) => $q->where(fn ($h) => $h->where('jenis', '!=', 'mingguan')->whereBetween('tarikh', [$awal->toDateString(), $akhir->toDateString()]))
+                ->orWhere(fn ($m) => $m->where('jenis', 'mingguan')
+                    ->whereDate('tarikh_mula', '<=', $akhir)->whereDate('tarikh_tamat', '>=', $awal)))
+            ->orderBy('tarikh')
+            ->get()
+            ->map(fn (Jadual $j) => [
+                'id' => $j->id,
+                'jenis' => $j->jenis === 'mingguan' ? 'mingguan' : 'harian',
+                'tarikh_mula' => $j->tarikh_mula ?? $j->tarikh,
+                'tarikh_tamat' => $j->tarikh_tamat ?? $j->tarikh,
+                'pegawai' => $j->pegawai?->name ?? '-',
+                'wakil' => $j->pegawaiGanti?->name,
+                'kod_bahagian' => $j->bahagian?->kod_bahagian,
+                'no_telefon' => $j->no_telefon,
+                'saya' => $j->user_id === $user->id || $j->pegawai_ganti_id === $user->id,
+            ])->values();
+
+        return [
+            'aras' => $aras,
+            'bulan' => $bulan,
+            'sebelum' => $awal->copy()->subMonth()->format('Y-m'),
+            'selepas' => $awal->copy()->addMonth()->format('Y-m'),
+            'senarai' => $senarai,
+        ];
+    }
+
+    /**
+     * Kemajuan laporan (1 hari bertugas = 1 laporan). Mingguan: laporan_jumlah = bil. hari bekerja;
+     * boleh_isi = ada hari yang sudah tiba tetapi belum dilaporkan.
+     */
+    private function kemajuanLaporan(Jadual $j): array
+    {
+        $boleh = $j->jenis === 'mingguan' ? $j->hariBolehLapor() : $j->hariBelumLapor();
+
+        return [
+            'laporan_dihantar' => count($j->hariSudahLapor()),
+            'laporan_jumlah' => count($j->hariBertugas()),
+            'boleh_isi' => $boleh !== [],
+            'tarikh_isi' => $boleh[0] ?? null,
+        ];
     }
 
     /** Hanya pegawai asal, sebelum tarikh tugas berakhir dan sebelum laporan dihantar */

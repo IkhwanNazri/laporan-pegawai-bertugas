@@ -18,8 +18,8 @@ const emit = defineEmits(['hantar-ppkj'])
 
 const PILIHAN_TINDAKAN = [
     { nilai: 'Tiada', label: 'Tiada' },
-    { nilai: 'Sudah Bertindak', label: 'Sudah' },
-    { nilai: 'Belum Bertindak', label: 'Belum' },
+    { nilai: 'Sedang', label: 'Sedang' },
+    { nilai: 'Selesai', label: 'Selesai' },
 ]
 
 const status = computed(() => props.laporan.status_pengesahan)

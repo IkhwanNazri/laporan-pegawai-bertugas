@@ -38,8 +38,8 @@ const tindakan = computed(() => {
         nota: 'PKA tidak nampak bahagian ini', href: '/admin/bahagian?aras=tiada',
     })
     if (r.pkaTiadaAras) senarai.push({
-        ikon: 'pengguna', bil: r.pkaTiadaAras, teks: 'PKA belum ada aras',
-        nota: 'Lantik semula dan pilih aras', href: '/admin/lantikan/pka',
+        ikon: 'pengguna', bil: r.pkaTiadaAras, teks: 'PKA belum lengkap aras / sayap',
+        nota: 'Lantik semula dan pilih aras serta sayap', href: '/admin/lantikan/pka',
     })
     peranan.value.forEach(p => {
         if (p.surat_belum) senarai.push({

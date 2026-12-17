@@ -6,12 +6,18 @@ use App\Models\Bahagian;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\JadualPkaController;
 use Illuminate\Http\Request;
-use Inertia\Inertia;
 
 class BahagianController extends Controller
 {
 
     public function index(Request $request)
+    {
+        // Senarai bahagian kini dalam Pengurusan
+        return redirect()->route('pengurusan.index', array_merge($request->query(), ['seksyen' => 'bahagian']));
+    }
+
+    /** Props senarai bahagian (carian & tapis aras), dikongsi dengan seksyen Bahagian dalam Pengurusan */
+    public static function propsSenarai(Request $request): array
     {
         $tapis = [
             'cari' => trim((string) $request->input('cari')),
@@ -29,12 +35,12 @@ class BahagianController extends Controller
             ->paginate(25)
             ->withQueryString();
 
-        return Inertia::render('Admin/Bahagian/Index', [
+        return [
             'bahagians' => $bahagians,
             'tapis' => $tapis,
             'senaraiAras' => JadualPkaController::ARAS,
             'bilAras' => Bahagian::selectRaw("coalesce(aras, 'tiada') as aras, count(*) as bil")->groupBy('aras')->pluck('bil', 'aras'),
-        ]);
+        ];
     }
 
     /** Tetapkan aras bahagian (PKA aras itu akan nampak bahagian ini) */
@@ -64,7 +70,8 @@ class BahagianController extends Controller
             'aras' => $request->aras ?: null,
         ]);
 
-        return redirect()->route('admin.bahagian.index')->with('success', 'Bahagian baru berjaya ditambah.');
+        return redirect()->route('pengurusan.index', ['seksyen' => 'bahagian'])
+            ->with('success', 'Bahagian baru berjaya ditambah.');
     }
 
     public function destroy(string $id)
@@ -72,6 +79,7 @@ class BahagianController extends Controller
         $bahagian = Bahagian::findOrFail($id);
         $bahagian->delete();
 
-        return redirect()->route('admin.bahagian.index')->with('success', 'Bahagian berjaya dipadam.');
+        return redirect()->route('pengurusan.index', ['seksyen' => 'bahagian'])
+            ->with('success', 'Bahagian berjaya dipadam.');
     }
 }

@@ -152,12 +152,22 @@ const notificationTime = (notification) => {
                     role="dialog" aria-label="Notifikasi">
                     <header class="flex items-center justify-between gap-3 px-4 pb-2 pt-3.5">
                         <div>
-                            <h4 class="text-[15px] font-semibold tracking-[-0.01em] text-[#1C1A22] dark:text-[#EEEBFA]">Notifikasi</h4>
+                            <h4 class=" flex gap-1.5 text-[15px] font-semibold tracking-[-0.01em] text-[#1C1A22] dark:text-[#EEEBFA]"><span><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6 6 0 10-12 0v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+                                </svg>
+                            </span>Notifikasi</h4>
+
+
                             <p class="text-[12px] text-[#6B6675] dark:text-[#8F8AA8]">
+
                                 {{ unreadCount > 0 ? `${unreadCount} belum dibaca` : 'Semua telah dibaca' }}</p>
                         </div>
                         <button v-if="unreadCount > 0" type="button" @click="markNotificationsRead"
                             class="h-8 rounded-full px-3 text-[12px] font-medium text-[#7A3FD1] hover:bg-[#F3EEFC] dark:text-[#C4B5FD] dark:hover:bg-white/10">
+                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-6">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 0 1-2.25 2.25h-15a2.25 2.25 0 0 1-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0 0 19.5 4.5h-15a2.25 2.25 0 0 0-2.25 2.25m19.5 0v.243a2.25 2.25 0 0 1-1.07 1.916l-7.5 4.615a2.25 2.25 0 0 1-2.36 0L3.32 8.91a2.25 2.25 0 0 1-1.07-1.916V6.75" />
+                                </svg>
                             Tanda semua dibaca
                         </button>
                     </header>

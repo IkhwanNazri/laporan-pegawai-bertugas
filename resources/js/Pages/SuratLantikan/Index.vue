@@ -52,8 +52,9 @@ const pratonton = ref(null) // { tajuk, url, imej }
                                 {{ s.peranan }}<template v-if="user.aras && s.jenis === 'pka'"> · Aras {{ user.aras }}</template>
                             </p>
                         </div>
-                        <span v-if="s.status === 'disahkan'" class="shrink-0 px-2.5 py-1 text-[11px] font-semibold rounded-full bg-green-100 text-green-800">Disahkan</span>
-                        <span v-else class="shrink-0 px-2.5 py-1 text-[11px] font-semibold rounded-full bg-amber-100 text-amber-800">Menunggu pengesahan anda</span>
+                        <span :class="s.status === 'disahkan' ? 'lencana-sah' : 'lencana-menunggu'">
+                            {{ s.status === 'disahkan' ? 'Disahkan' : 'Menunggu pengesahan anda' }}
+                        </span>
                     </div>
 
                     <ol class="mt-5 space-y-2 text-xs">

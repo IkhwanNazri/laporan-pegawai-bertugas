@@ -1,20 +1,31 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import { Link, router } from '@inertiajs/vue3'
-import AppLayout from '../../../Layouts/AppLayout.vue'
-import Pagination from '../../Components/Pagination.vue'
-import { roles } from '../roles.js'
-import { useSahkan } from '../../../composables/useSahkan.js'
+import Pagination from '../Components/Pagination.vue'
+import { roles } from '../Admin/roles.js'
+import { useSahkan } from '../../composables/useSahkan.js'
+import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
+import { faPlus } from '@fortawesome/free-solid-svg-icons'
 
-const props = defineProps({ users: Object, tapis: Object, bilPeranan: Object })
+/**
+ * Pengurusan pengguna (Admin). Digunakan dalam Tetapan > Pengguna dan halaman Pengguna Superadmin.
+ * `laluan` & `parameter` menentukan ke mana tapisan dihantar (contoh: /tetapan + seksyen=pengguna).
+ */
+const props = defineProps({
+    users: { type: Object, required: true },
+    tapis: { type: Object, required: true },
+    bilPeranan: { type: Object, default: () => ({}) },
+    laluan: { type: String, default: '/admin/pengguna' },
+    parameter: { type: Object, default: () => ({}) },
+})
 
 // ---- Tapis & susun (disimpan dalam URL) ----
 const cari = ref(props.tapis.cari)
 const peranan = ref(props.tapis.peranan)
 const susun = ref(props.tapis.susun)
 
-const muatSemula = () => router.get('/admin/pengguna',
-    { cari: cari.value || undefined, peranan: peranan.value || undefined, susun: susun.value === 'terbaru' ? undefined : susun.value },
+const muatSemula = () => router.get(props.laluan,
+    { ...props.parameter, cari: cari.value || undefined, peranan: peranan.value || undefined, susun: susun.value === 'terbaru' ? undefined : susun.value },
     { preserveState: true, preserveScroll: true, replace: true })
 
 let tangguh
@@ -91,14 +102,20 @@ const peranan_ = (u) => PERANAN[u.role] ?? { label: u.role ?? '-', titik: 'bg-[#
 </script>
 
 <template>
-    <AppLayout title="Pengurusan Pengguna">
-        <div class="flex justify-end">
-            <Link href="/admin/pengguna/create" class="px-5 py-2.5 bg-purple-900 text-white text-sm font-medium rounded-full hover:bg-purple-800 shadow-md">
-                + Tambah Pengguna
+    <div class="space-y-5">
+        <!-- Tajuk & tindakan -->
+        <div class="flex flex-wrap items-end justify-between gap-3 px-1">
+            <div>
+                <h2 class="text-[17px] font-semibold text-[#1E1B3A]">Senarai pengguna</h2>
+                <p class="mt-0.5 text-[13px] text-[#8E89A6]">{{ users.total ?? users.data.length }} pengguna sepadan dengan tapisan</p>
+            </div>
+            <Link href="/admin/pengguna/create"
+                class="inline-flex items-center gap-2 h-10 px-5 rounded-full bg-purple-900 text-white text-sm font-medium hover:bg-purple-800 shadow-md transition-colors">
+                <FontAwesomeIcon :icon="faPlus" /> Tambah pengguna
             </Link>
         </div>
 
-        <!-- ============ TAPIS & SUSUN ============ -->
+        <!-- TAPIS & SUSUN -->
         <div class="kad-kaca p-4 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <input v-model="cari" type="search" placeholder="Cari nama atau No. KP..."
@@ -122,6 +139,7 @@ const peranan_ = (u) => PERANAN[u.role] ?? { label: u.role ?? '-', titik: 'bg-[#
             </div>
         </div>
 
+        <!-- JADUAL -->
         <div class="kad-kaca p-6 overflow-x-auto">
             <table class="jadual-pengguna w-full text-left">
                 <thead>
@@ -140,7 +158,7 @@ const peranan_ = (u) => PERANAN[u.role] ?? { label: u.role ?? '-', titik: 'bg-[#
                         <td class="tabular-nums text-[#6B6675]">{{ u.no_ic }}</td>
                         <td>
                             <div class="flex items-center gap-2.5">
-                                <!-- PKA <-> Pegawai: kawalan bersegmen (tiada dropdown) -->
+                                <!-- PKA <-> Pegawai: kawalan bersegmen -->
                                 <div v-if="bolehTukar(u)" class="segmen-peranan" role="radiogroup" :aria-label="`Peranan ${u.name}`"
                                     :class="{ kanan: u.role === 'pegawai_bertugas' }">
                                     <span class="segmen-ibu-jari" aria-hidden="true"></span>
@@ -152,7 +170,7 @@ const peranan_ = (u) => PERANAN[u.role] ?? { label: u.role ?? '-', titik: 'bg-[#
                                 <span v-else class="inline-flex items-center gap-2 text-[13px] text-[#3A3546]" :title="roles[u.role]?.label">
                                     <span :class="['h-2 w-2 rounded-full', peranan_(u).titik]" aria-hidden="true"></span>{{ peranan_(u).label }}
                                 </span>
-                                <span v-if="u.role === 'pegawai_keselamatan_aras' && u.aras" class="text-[12px] text-[#9A95A3]">Aras {{ u.aras }}</span>
+                                <span v-if="u.role === 'pegawai_keselamatan_aras' && u.aras" class="text-[12px] text-[#9A95A3]">Aras {{ u.aras }}<template v-if="u.sayap"> · {{ u.sayap === 'kiri' ? 'Kiri' : 'Kanan' }}</template><template v-else> · <span class="text-amber-700">Sayap belum ditetapkan</span></template></span>
                             </div>
                         </td>
                         <td class="text-[#3A3546]">{{ u.bahagian?.kod_bahagian ?? '-' }}</td>
@@ -185,7 +203,7 @@ const peranan_ = (u) => PERANAN[u.role] ?? { label: u.role ?? '-', titik: 'bg-[#
             </table>
             <Pagination :links="users.links" />
         </div>
-    </AppLayout>
+    </div>
 </template>
 
 <style scoped>

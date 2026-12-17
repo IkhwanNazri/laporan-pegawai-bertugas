@@ -67,6 +67,15 @@ class HandleInertiaRequests extends Middleware
                     ]
                     : null;
             },
+            // Lencana sidebar PPKJ: bilangan laporan di Isu & Aduan bahagian sendiri
+            'bilIsuPpkj' => function () use ($request) {
+                $user = $request->user();
+                if ($user?->role !== 'penolong_pegawai_keselamatan_jabatan' || ! $user->bahagian_id) {
+                    return 0;
+                }
+
+                return \App\Http\Controllers\ppkj\PengesahanController::isuBelumSelesai($user->bahagian_id)->count();
+            },
             'flash' => [
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),

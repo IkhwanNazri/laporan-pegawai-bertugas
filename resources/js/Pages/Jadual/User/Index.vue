@@ -5,12 +5,14 @@ import AppLayout from '../../../Layouts/AppLayout.vue'
 import Pagination from '../../Components/Pagination.vue'
 import JadualMobile from './JadualMobile.vue'
 import PilihPengganti from './PilihPengganti.vue'
+import JadualAras from './JadualAras.vue'
 import { useIsMobile } from '../../../composables/useIsMobile.js'
 
 defineProps({
     jaduals: Object,
     senarai: { type: Array, default: () => [] }, // semua jadual, untuk versi mobile
     calonPengganti: { type: Object, default: () => ({}) }, // bahagian_id => senarai pegawai layak
+    jadualAras: { type: Object, default: null }, // jadual sebulan bagi aras pegawai
 })
 
 // Pegawai Bertugas di telefon dapat jadual versi mobile
@@ -22,7 +24,7 @@ const isMingguan = (jadual) => (jadual.jenis ?? 'harian').toLowerCase() === 'min
 </script>
 
 <template>
-    <JadualMobile v-if="paparanMobile" :senarai="senarai" :calon-pengganti="calonPengganti" />
+    <JadualMobile v-if="paparanMobile" :senarai="senarai" :calon-pengganti="calonPengganti" :jadual-aras="jadualAras" />
 
     <AppLayout v-else title="Jadual Sistem Pegawai Bertugas">
         <div class="kad-kaca p-6">
@@ -53,14 +55,24 @@ const isMingguan = (jadual) => (jadual.jenis ?? 'harian').toLowerCase() === 'min
                             </td>
                             <td class="p-3">{{ jadual.bahagian?.kod_bahagian ?? '-' }} <span class="text-gray-400">|</span> Aras {{ jadual.aras }}</td>
                             <td class="p-3 font-bold text-gray-800">{{ jadual.pegawai?.name ?? '-' }}</td>
-                            <td class="p-3 text-gray-600">{{ jadual.no_telefon ?? '-' }}</td>
-                            <td class="p-3 text-gray-500 align-top">
+                            <td class="p-3 text-gray-600 whitespace-nowrap">{{ jadual.no_telefon ?? '-' }}</td>
+                            <td class="p-3 text-gray-500 align-top font-semibold">
                                 <p>{{ jadual.pegawai_ganti?.name ?? '-' }}</p>
                                 <PilihPengganti v-if="jadual.boleh_pilih_pengganti" class="mt-1" :jadual-id="jadual.id"
                                     :calon="calonPengganti[jadual.bahagian_id] ?? []" :semasa="jadual.pegawai_ganti?.name ?? null" />
                             </td>
                             <td class="p-3 text-center">
-                                <span v-if="jadual.laporan?.status_pengesahan === 'selesai'"
+                                <!-- Mingguan: 1 hari = 1 laporan -->
+                                <div v-if="jadual.jenis === 'mingguan'" class="flex flex-col items-center gap-1.5">
+                                    <Link v-if="jadual.boleh_isi" :href="`/user/laporan/laporanb?jadual_id=${jadual.id}`"
+                                        class="inline-flex items-center gap-2 px-4 py-1.5 text-xs font-bold text-white bg-purple-600 rounded-full hover:bg-purple-700 shadow-sm">
+                                        Isi Borang →
+                                    </Link>
+                                    <span :class="['text-xs font-semibold', jadual.laporan_dihantar === jadual.laporan_jumlah ? 'text-green-700' : 'text-gray-500']">
+                                        {{ jadual.laporan_dihantar }}/{{ jadual.laporan_jumlah }} laporan dihantar
+                                    </span>
+                                </div>
+                                <span v-else-if="jadual.laporan?.status_pengesahan === 'selesai'"
                                     class="inline-flex px-3 py-1.5 text-xs font-bold text-green-700 bg-green-100 border border-green-300 rounded-full">
                                     ✓ Selesai
                                 </span>
@@ -69,8 +81,8 @@ const isMingguan = (jadual) => (jadual.jenis ?? 'harian').toLowerCase() === 'min
                                     Sedang Disemak
                                 </span>
                                 <Link v-else :href="`/user/laporan/laporanb?jadual_id=${jadual.id}`"
-                                    class="inline-flex items-center gap-2 px-4 py-1.5 text-xs font-bold text-white bg-purple-600 rounded-full hover:bg-purple-700 shadow-sm">
-                                    Isi Borang →
+                                    class="inline-flex items-center gap-2 px-6 whitespace-nowrap py-1.5 text-xs font-bold text-white bg-purple-600 rounded-full hover:bg-purple-700 shadow-sm">
+                                    Isi Borang
                                 </Link>
                             </td>
                         </tr>
@@ -84,5 +96,7 @@ const isMingguan = (jadual) => (jadual.jenis ?? 'harian').toLowerCase() === 'min
 
             <Pagination :links="jaduals.links" />
         </div>
+
+        <JadualAras v-if="jadualAras" :data="jadualAras" />
     </AppLayout>
 </template>

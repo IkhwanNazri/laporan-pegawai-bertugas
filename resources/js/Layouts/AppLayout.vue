@@ -113,9 +113,13 @@ const adaPintasJadual = computed(() => user.value?.role === 'pegawai_keselamatan
                     <strong>Aras anda belum ditetapkan.</strong> Anda belum boleh menyemak mana-mana bahagian. Sila
                     hubungi Admin untuk menetapkan aras anda.
                 </div>
+                <div v-else-if="user?.role === 'pegawai_keselamatan_aras' && !user?.sayap" role="alert"
+                    class="p-4 bg-amber-50 border border-amber-300 text-amber-800 rounded-lg text-sm">
+                    <strong>Sayap anda belum ditetapkan.</strong> Sila hubungi Admin untuk memilih sayap (kiri atau kanan) bagi Aras {{ user.aras }}.
+                </div>
                 <div v-else-if="user?.role === 'pegawai_keselamatan_aras'"
                     class="inline-flex items-center gap-3 rounded-full bg-white/85 dark:bg-[#1A1826] ring-1 ring-white dark:ring-white/[.06] pl-1.5 pr-4 py-1.5 shadow-[0_8px_20px_-14px_rgba(60,35,130,.5)]">
-                    <span class="grid place-items-center h-8 min-w-8 px-2.5 rounded-full bg-gradient-to-br from-[#9F7AEA] to-[#5B21B6] text-white text-xs font-bold shadow-[inset_0_1px_0_rgba(255,255,255,.4)]">Aras {{ user.aras }}</span>
+                    <span class="grid place-items-center h-8 min-w-8 px-2.5 rounded-full bg-gradient-to-br from-[#9F7AEA] to-[#5B21B6] text-white text-xs font-bold shadow-[inset_0_1px_0_rgba(255,255,255,.4)]">Aras {{ user.aras }} · {{ user.sayap === 'kiri' ? 'Kiri' : 'Kanan' }}</span>
                     <span class="text-[13px] text-[#3A3556] dark:text-[#C9C4DE]">Anda dilantik sebagai <strong class="font-semibold text-[#2A2440] dark:text-[#EEEBFA]">PKA</strong>. Hanya bahagian di aras ini dipaparkan.</span>
                 </div>
 

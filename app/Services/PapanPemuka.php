@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Http\Controllers\ppkj\PengesahanController as PpkjPengesahanController;
+
 use App\Http\Controllers\JadualPkaController;
 use App\Models\Bahagian;
 use App\Models\Jadual;
@@ -26,6 +28,7 @@ class PapanPemuka
     private const BULAN = ['Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', 'Jul', 'Ogo', 'Sep', 'Okt', 'Nov', 'Dis'];
 
     private const LABEL_STATUS = [
+        'draf' => 'Draf (belum dihantar)',
         'dalam_proses' => 'Menunggu PKA',
         'menunggu_pka' => 'Menunggu PKA',
         'dihantar_ppkj' => 'Menunggu PPKJ',
@@ -55,7 +58,7 @@ class PapanPemuka
     private function superadmin(): array
     {
         $jadual = Jadual::query();
-        $laporan = LaporanBertugas::query();
+        $laporan = LaporanBertugas::dihantar(); // draf belum dihantar tidak dikira
 
         return [
             'statistik' => [
@@ -127,7 +130,7 @@ class PapanPemuka
     private function pka(): array
     {
         $jadual = Jadual::skopPka();
-        $laporan = LaporanBertugas::skopPka();
+        $laporan = LaporanBertugas::skopPka()->dihantar();
         $menunggu = (clone $laporan)->whereIn('status_pengesahan', ['dalam_proses', 'menunggu_pka'])->count();
 
         return [
@@ -150,7 +153,7 @@ class PapanPemuka
 
     private function ppkj(): array
     {
-        $laporan = LaporanBertugas::query();
+        $laporan = LaporanBertugas::dihantar(); // draf belum dihantar tidak dikira
         $menunggu = (clone $laporan)->where('status_pengesahan', 'dihantar_ppkj');
 
         return [
@@ -162,21 +165,24 @@ class PapanPemuka
                 $this->kadStatusLaporan(clone $laporan),
             ],
             'sorotan' => $this->sorotanLaporan((clone $menunggu)->latest(), 'Menunggu pengesahan anda', '/ppkj/pengesahan'),
+            // Demo SPB 9/12/2026 perkara 8: isu belum selesai untuk pemantauan & tindakan susulan
             'panel' => [
-                'tajuk' => 'Selesai baru-baru ini',
-                'sub' => 'Laporan yang telah ditutup',
-                'senarai' => (clone $laporan)->with('jadual.pegawai', 'jadual.bahagian')->where('status_pengesahan', 'selesai')
-                    ->latest('updated_at')->take(6)->get()
-                    ->map(fn (LaporanBertugas $l) => [
-                        'inisial' => $this->inisial($l->jadual?->pegawai?->name),
-                        'nama' => $l->jadual?->pegawai?->name ?? '-',
-                        'sub' => ($l->jadual?->bahagian?->kod_bahagian ?? '-') . ' · ' . $l->updated_at?->format('d/m/Y'),
+                'tajuk' => 'Isu & Aduan',
+                'sub' => 'Isu belum selesai',
+                'href' => '/ppkj/isu',
+                'senarai' => PpkjPengesahanController::isuBelumSelesai($this->user->bahagian_id)->take(6)
+                    ->map(fn (array $l) => [
+                        'inisial' => (string) count($l['isu']),
+                        'nama' => $l['jadual']['pegawai']['name'] ?? '-',
+                        'sub' => Carbon::parse($l['tarikh_laporan'])->format('d/m') . ' · Aras ' . ($l['jadual']['aras'] ?? '-')
+                            . ' · ' . $l['isu'][0]['perkara'] . (count($l['isu']) > 1 ? ' +' . (count($l['isu']) - 1) : ''),
+                        'amaran' => true,
                     ])->all(),
             ],
             'peringatan' => ($n = (clone $menunggu)->count())
                 ? ['tajuk' => "{$n} laporan menunggu pengesahan", 'teks' => 'Sahkan laporan Pegawai Bertugas.', 'href' => '/ppkj/pengesahan']
                 : null,
-            'kalender' => $this->kalender(Jadual::whereHas('laporan')),
+            'kalender' => $this->kalender(Jadual::whereHas('laporan', fn ($q) => $q->dihantar())),
         ];
     }
 
@@ -189,7 +195,7 @@ class PapanPemuka
 
         // PKA aras tempat pegawai bertugas (untuk dihubungi)
         $aras = (clone $jadual)->with('bahagian')->get()->pluck('bahagian.aras')->filter()->unique();
-        $pkas = User::where('role', 'pegawai_keselamatan_aras')->whereIn('aras', $aras)->orderBy('name')->get(['name', 'aras']);
+        $pkas = User::where('role', 'pegawai_keselamatan_aras')->whereIn('aras', $aras)->orderBy('name')->get(['name', 'aras', 'sayap']);
 
         $seterusnya = (clone $akanDatang)->with('bahagian')->orderBy('tarikh')->first();
 
@@ -207,7 +213,7 @@ class PapanPemuka
                 'senarai' => $pkas->map(fn (User $u) => [
                     'inisial' => $this->inisial($u->name),
                     'nama' => $u->name,
-                    'sub' => "PKA Aras {$u->aras}",
+                    'sub' => "PKA Aras {$u->aras}" . ($u->sayap ? ' · ' . ucfirst($u->sayap) : ''),
                 ])->all(),
             ],
             'peringatan' => $seterusnya ? [
@@ -291,7 +297,7 @@ class PapanPemuka
         }
 
         $jumlahMinggu = (clone $minggu)->count();
-        $berlapor = (clone $minggu)->whereHas('laporan')->count();
+        $berlapor = (clone $minggu)->whereHas('laporan', fn ($q) => $q->dihantar())->count();
 
         return [
             'tajuk' => $tajuk,
@@ -349,8 +355,8 @@ class PapanPemuka
                 $baris->push(['tajuk' => "{$belum} " . strtoupper($jenis) . ' belum terima surat', 'sub' => 'Muat naik surat lantikan', 'href' => "/admin/lantikan/{$jenis}", 'status' => ['label' => 'Muat naik', 'nada' => 'info']]);
             }
         }
-        if ($n = User::where('role', 'pegawai_keselamatan_aras')->whereNull('aras')->count()) {
-            $baris->push(['tajuk' => "{$n} PKA belum ada aras", 'sub' => 'Lantik semula dan pilih aras', 'href' => '/admin/lantikan/pka', 'status' => ['label' => 'Lantik', 'nada' => 'amaran']]);
+        if ($n = User::where('role', 'pegawai_keselamatan_aras')->where(fn ($q) => $q->whereNull('aras')->orWhereNull('sayap'))->count()) {
+            $baris->push(['tajuk' => "{$n} PKA belum lengkap aras / sayap", 'sub' => 'Lantik semula dan pilih aras serta sayap', 'href' => '/admin/lantikan/pka', 'status' => ['label' => 'Lantik', 'nada' => 'amaran']]);
         }
         if ($n = SuratLantikan::whereNull('disahkan_pada')->count()) {
             $baris->push(['tajuk' => "{$n} surat menunggu pengesahan", 'sub' => 'Menunggu PKA / PPKJ muat naik semula', 'href' => '/admin/lantikan/pka', 'status' => ['label' => 'Menunggu', 'nada' => 'neutral']]);
@@ -390,19 +396,42 @@ class PapanPemuka
         ];
     }
 
+    /**
+     * Pegawai bertugas: giliran semasa & akan datang (mingguan dikira sehingga tarikh tamat).
+     * Jika tiada, papar giliran terkini supaya panel tidak kosong.
+     */
     private function panelPegawaiAkanDatang(Builder $jadual): array
     {
+        $hariIni = today()->toDateString();
+        $akanDatang = (clone $jadual)->with(['pegawai', 'bahagian'])
+            ->where(fn ($q) => $q->whereDate('tarikh', '>=', $hariIni)
+                ->orWhere(fn ($m) => $m->where('jenis', 'mingguan')->whereDate('tarikh_tamat', '>=', $hariIni)))
+            ->orderBy('tarikh')->take(6)->get();
+
+        $terkini = $akanDatang->isEmpty();
+        $senarai = $terkini
+            ? (clone $jadual)->with(['pegawai', 'bahagian'])->latest('tarikh')->take(6)->get()
+            : $akanDatang;
+
         return [
             'tajuk' => 'Pegawai bertugas',
-            'sub' => 'Giliran akan datang',
-            'senarai' => (clone $jadual)->with(['pegawai', 'bahagian'])->whereDate('tarikh', '>=', today())
-                ->orderBy('tarikh')->take(6)->get()
-                ->map(fn (Jadual $j) => [
-                    'inisial' => $this->inisial($j->pegawai?->name),
-                    'nama' => $j->pegawai?->name ?? '-',
-                    'sub' => Carbon::parse($j->tarikh)->format('d/m') . ' · ' . ($j->bahagian?->kod_bahagian ?? '-') . ", Aras {$j->aras}",
-                ])->all(),
+            'sub' => $terkini ? 'Tiada giliran akan datang · giliran terkini' : 'Giliran semasa & akan datang',
+            'senarai' => $senarai->map(fn (Jadual $j) => [
+                'inisial' => $this->inisial($j->pegawai?->name),
+                'nama' => $j->pegawai?->name ?? 'Pegawai tidak dijumpai',
+                'sub' => $this->julatJadual($j) . ' · ' . ($j->bahagian?->kod_bahagian ?? '-') . ", Aras {$j->aras}",
+            ])->all(),
         ];
+    }
+
+    /** 12/11 (harian) atau 07/12–11/12 (mingguan) */
+    private function julatJadual(Jadual $j): string
+    {
+        $mula = Carbon::parse($j->jenis === 'mingguan' && $j->tarikh_mula ? $j->tarikh_mula : $j->tarikh)->format('d/m');
+
+        return $j->jenis === 'mingguan' && $j->tarikh_tamat
+            ? $mula . '–' . Carbon::parse($j->tarikh_tamat)->format('d/m')
+            : $mula;
     }
 
     private function peringatanAras(): ?array
@@ -415,7 +444,7 @@ class PapanPemuka
     /** Acara kalendar: setiap hari bekerja yang diliputi jadual */
     private function kalender(Builder $jadual): array
     {
-        return (clone $jadual)->with(['pegawai', 'bahagian', 'laporan'])
+        return (clone $jadual)->with(['pegawai', 'bahagian', 'laporan', 'laporans'])
             ->whereDate('tarikh', '>=', now()->subMonths(3)->startOfMonth())
             ->orderBy('tarikh')->get()
             ->flatMap(function (Jadual $j) {
@@ -432,7 +461,7 @@ class PapanPemuka
                         'tajuk' => $j->pegawai?->name ?? '-',
                         'sub' => ($j->bahagian?->kod_bahagian ?? '-') . " · Aras {$j->aras}",
                         'jenis' => $j->jenis === 'mingguan' ? 'mingguan' : 'harian',
-                        'status' => $this->statusJadual($j)['label'],
+                        'status' => $this->statusJadual($j, $d->toDateString())['label'],
                     ];
                 }
 
@@ -479,8 +508,29 @@ class PapanPemuka
         return compact('label', 'nilai');
     }
 
-    private function statusJadual(Jadual $j): array
+    /**
+     * Status jadual. Mingguan: 1 hari = 1 laporan, jadi $hari memberi status laporan hari itu;
+     * tanpa $hari, hari lepas yang belum dilaporkan dikira "Belum lapor".
+     */
+    private function statusJadual(Jadual $j, ?string $hari = null): array
     {
+        if ($j->jenis === 'mingguan' && $j->tarikh_mula) {
+            if ($hari) {
+                $l = $j->laporans->first(fn ($l) => Carbon::parse($l->tarikh_laporan)->toDateString() === $hari);
+                if (! $l) {
+                    return Carbon::parse($hari)->endOfDay()->isPast()
+                        ? ['label' => 'Belum lapor', 'nada' => 'bahaya']
+                        : ['label' => 'Akan datang', 'nada' => 'neutral'];
+                }
+
+                return ['label' => self::LABEL_STATUS[$l->status_pengesahan] ?? $l->status_pengesahan, 'nada' => $this->nadaStatus($l->status_pengesahan)];
+            }
+            $tertunggak = count(array_filter($j->hariBelumLapor(), fn ($t) => $t < today()->toDateString()));
+            if ($tertunggak) {
+                return ['label' => "Belum lapor ({$tertunggak} hari)", 'nada' => 'bahaya'];
+            }
+        }
+
         $s = $j->laporan?->status_pengesahan;
         if (! $s) {
             return Carbon::parse($j->tarikh_tamat ?? $j->tarikh)->endOfDay()->isPast()

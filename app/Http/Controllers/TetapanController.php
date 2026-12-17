@@ -7,6 +7,10 @@ use App\Models\KadPapan;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use App\Models\Bahagian;
+use App\Models\User;
+use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\JadualPkaController;
 use Inertia\Inertia;
 
 /**
@@ -17,28 +21,77 @@ class TetapanController extends Controller
 {
     public const SEKSYEN = ['profil', 'papan', 'peringatan'];
 
-    public function index(Request $request)
-    {
-        $user = $request->user();
-        $seksyen = in_array($request->query('seksyen'), self::SEKSYEN, true) ? $request->query('seksyen') : 'profil';
-        $bolehPeringatan = $user->role === 'pegawai_keselamatan_aras';
-        if ($seksyen === 'peringatan' && ! $bolehPeringatan) {
-            $seksyen = 'profil';
-        }
-        $arkib = $user->susunan_papan['arkib'] ?? [];
+    /** Seksyen yang hanya Admin boleh lihat (Bahagian & Pengguna) */
+    // public const SEKSYEN_ADMIN = ['bahagian', 'pengguna'];
 
-        return Inertia::render('Tetapan/Index', [
-            'seksyen' => $seksyen,
-            'user' => $user->load('bahagian'),
-            'kad' => $user->kadPapan()->latest()->get()
-                ->map(fn (KadPapan $k) => [...$k->toArray(), 'diarkib' => in_array("kad:{$k->id}", $arkib, true)]),
-            'pilihan' => ['ikon' => KadPapan::IKON, 'warna' => KadPapan::WARNA],
-            'peringatan' => $bolehPeringatan ? [
-                'tetapan' => $user->peringatanAuto(),
-                'akanDatang' => $this->akanDatang($user),
-            ] : null,
-        ]);
+
+public function index(Request $request)
+{
+    $user = $request->user();
+
+    $seksyen = in_array(
+        $request->query('seksyen'),
+        self::SEKSYEN,
+        true
+    ) ? $request->query('seksyen') : 'profil';
+
+    $bolehPeringatan = $user->role === 'pegawai_keselamatan_aras';
+
+    if ($seksyen === 'peringatan' && ! $bolehPeringatan) {
+        $seksyen = 'profil';
     }
+
+    $arkib = $user->susunan_papan['arkib'] ?? [];
+
+    return Inertia::render('Tetapan/Index', [
+        'seksyen' => $seksyen,
+        'user' => $user->load('bahagian'),
+
+        'kad' => $user->kadPapan()->latest()->get()
+            ->map(fn (KadPapan $k) => [
+                ...$k->toArray(),
+                'diarkib' => in_array("kad:{$k->id}", $arkib, true)
+            ]),
+
+        'pilihan' => [
+            'ikon' => KadPapan::IKON,
+            'warna' => KadPapan::WARNA
+        ],
+
+        'peringatan' => $bolehPeringatan ? [
+            'tetapan' => $user->peringatanAuto(),
+            'akanDatang' => $this->akanDatang($user),
+        ] : null,
+    ]);
+}
+
+    /** Admin: senarai pengguna (tapis & susun) untuk seksyen Pengguna dalam Tetapan */
+    // private static function propsPengguna(Request $request): array
+    // {
+    //     $tapis = [
+    //         'cari' => trim((string) $request->input('cari')),
+    //         'peranan' => (string) $request->input('peranan'),
+    //         'susun' => array_key_exists($request->input('susun'), UserController::SUSUNAN) ? $request->input('susun') : 'terbaru',
+    //     ];
+    //     [$lajur, $arah] = UserController::SUSUNAN[$tapis['susun']];
+
+    //     return [
+    //         'pengguna' => User::with('bahagian')
+    //             ->when($tapis['cari'], fn ($q, $cari) => $q->where(fn ($q) => $q
+    //                 ->where('name', 'like', "%{$cari}%")
+    //                 ->orWhere('no_ic', 'like', "%{$cari}%")))
+    //             ->when($tapis['peranan'], fn ($q, $peranan) => $q->where('role', $peranan))
+    //             ->orderBy($lajur, $arah)
+    //             ->paginate(10)
+    //             ->withQueryString()
+    //             ->setPath('/tetapan'),
+
+    //         'tapisPengguna' => $tapis,
+
+    //         'bilPeranan' => User::selectRaw('role, count(*) as bil')->groupBy('role')->pluck('bil', 'role'),
+    //     ];
+    // }
+
 
     /** PKA: simpan tetapan peringatan automatik (e-mel kepada pegawai bertugas sebelum tarikh tugas) */
     public function simpanPeringatan(Request $request)
@@ -49,7 +102,7 @@ class TetapanController extends Controller
         $data = $request->validate([
             'aktif' => 'required|boolean',
             'hari_sebelum' => 'required|integer|in:0,1,2,3',
-            'masa' => ['required', 'regex:/^(0[7-9]|1[0-7]):(00|30)$/'],
+            'masa' => ['required', 'regex:/^(0[7-9]|1[0-7]):[0-5]\d$/'], // 07:00 hingga 17:59, setiap minit
         ]);
 
         $user->update(['tetapan_peringatan' => [...$user->peringatanAuto(), ...$data, 'aktif' => (bool) $data['aktif'], 'hari_sebelum' => (int) $data['hari_sebelum']]]);
@@ -108,7 +161,26 @@ class TetapanController extends Controller
         $this->milik($request, $kad);
         $kad->delete();
 
-        return back()->with('success', 'Kad dipadam.');
+        return back()->with('success', 'Kad dipadam. Ia boleh dikembalikan dari senarai "Kad dipadam" di papan pemuka.');
+    }
+
+    /** Kembalikan kad tersuai yang dipadam (soft delete) */
+    public function pulih(Request $request, KadPapan $kad)
+    {
+        $this->milik($request, $kad);
+        $kad->restore();
+
+        return back()->with('success', 'Kad dikembalikan.');
+    }
+
+    /** Padam kad tersuai secara kekal (hanya kad yang sudah dipadam) */
+    public function padamKekal(Request $request, KadPapan $kad)
+    {
+        $this->milik($request, $kad);
+        abort_unless($kad->trashed(), 422);
+        $kad->forceDelete();
+
+        return back()->with('success', 'Kad dipadam secara kekal.');
     }
 
     private function sahkan(Request $request): array

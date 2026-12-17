@@ -17,6 +17,8 @@ const props = defineProps({
     // 'post' untuk tindakan seperti log keluar (dihantar melalui Inertia: token CSRF sentiasa terkini).
     method: { type: String, default: 'get' },
     danger: { type: Boolean, default: false },
+    // Lencana nombor kecil (cth. isu baharu); 0 / tiada = sembunyi
+    bil: { type: Number, default: 0 },
 })
 
 const isPost = computed(() => props.method.toLowerCase() === 'post')
@@ -48,8 +50,12 @@ const warna = computed(() => {
                 <slot />
             </div>
             <span v-show="open" class="label-muncul mx-3 font-medium text-sm whitespace-nowrap">{{ label }}</span>
+            <span v-if="bil > 0 && open" class="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-[#E11D48] px-1.5 text-[11px] font-bold leading-none text-white tabular-nums shadow-[0_2px_6px_-1px_rgba(225,29,72,.6)]"
+                :aria-label="`${bil} baharu`">{{ bil > 99 ? '99+' : bil }}</span>
             <span v-show="!open" class="text-[10px] font-medium w-full block leading-tight">{{ shortLabel ?? label }}</span>
         </div>
+        <span v-if="bil > 0 && !open" class="absolute right-2 top-2 z-10 grid h-4 min-w-4 place-items-center rounded-full bg-[#E11D48] px-1 text-[10px] font-bold leading-none text-white tabular-nums"
+            :aria-label="`${bil} baharu`">{{ bil > 99 ? '99+' : bil }}</span>
     </component>
 </template>
 
@@ -74,7 +80,12 @@ const warna = computed(() => {
 /* Hover: sama seperti butang dipilih (pil ungu berkilat), meluncur dari kiri */
 .isian-kaca {
     background: linear-gradient(145deg, #9F7AEA 0%, #7C3AED 45%, #5B21B6 100%);
-    box-shadow: inset 0 -4px 10px rgba(0, 0, 0, .18), inset 0 2px 5px rgba(255, 255, 255, .5);
+    box-shadow: inset 0 -4px 10px rgba(0, 0, 0, .18), inset 0 2px 5px rgba(255, 255, 255, .5), 0 10px 20px -10px rgba(91, 33, 182, .8);
+}
+/* Tekan: sama seperti .butang-kilat:active */
+.group:active { transform: scale(.96); }
+@media (prefers-reduced-motion: reduce) {
+    .group:active { transform: none; }
 }
 .isian-kaca::before {
     content: '';

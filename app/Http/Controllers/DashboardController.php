@@ -44,6 +44,10 @@ class DashboardController extends Controller
         $data['kadSendiri'] = auth()->user()->bolehTetapan()
             ? auth()->user()->kadPapan()->oldest()->get(['id', 'tajuk', 'teks', 'ikon', 'warna', 'pautan'])
             : [];
+        // Kad tersuai yang dipadam (soft delete): boleh dikembalikan dari senarai "Kad dipadam"
+        $data['kadDipadam'] = auth()->user()->bolehTetapan()
+            ? auth()->user()->kadPapan()->onlyTrashed()->latest('deleted_at')->get(['id', 'tajuk'])
+            : [];
 
         return Inertia::render('Dashboard/Index', $data);
     }
@@ -114,8 +118,9 @@ class DashboardController extends Controller
         ]);
 
         // arkib: kunci kad yang disorok dari papan pemuka (boleh dipulihkan)
+        // padam: kunci kad terbina yang dibuang (kembali hanya bila susunan diset semula)
         $susunan = isset($data['susunan'])
-            ? array_intersect_key($data['susunan'], array_flip(['statistik', 'utama', 'sisi', 'arkib']))
+            ? array_intersect_key($data['susunan'], array_flip(['statistik', 'utama', 'sisi', 'arkib', 'padam']))
             : null;
 
         User::tanpaAudit(fn () => $request->user()->update(['susunan_papan' => $susunan ?: null]));
@@ -140,7 +145,7 @@ class DashboardController extends Controller
         return [
             'jumlahBahagian' => Bahagian::count(),
             'bahagianTiadaAras' => Bahagian::whereNull('aras')->count(),
-            'pkaTiadaAras' => User::where('role', 'pegawai_keselamatan_aras')->whereNull('aras')->count(),
+            'pkaTiadaAras' => User::where('role', 'pegawai_keselamatan_aras')->where(fn ($q) => $q->whereNull('aras')->orWhereNull('sayap'))->count(),
             'pka' => $lantikan('pegawai_keselamatan_aras', 'pka'),
             'ppkj' => $lantikan('penolong_pegawai_keselamatan_jabatan', 'ppkj'),
             'aras' => $this->petaAras(),
@@ -172,7 +177,7 @@ class DashboardController extends Controller
     private function ppkj(): array
     {
         $jaduals = Jadual::with(['pegawai', 'bahagian', 'laporan'])
-            ->whereHas('laporan')
+            ->whereHas('laporan', fn ($q) => $q->dihantar())
             ->latest('updated_at')
             ->get();
 

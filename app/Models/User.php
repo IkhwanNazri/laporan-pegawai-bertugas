@@ -35,6 +35,7 @@ class User extends Authenticatable
         'password',
         'bahagian_id',
         'aras',
+        'sayap',
         'role',
         'susunan_papan',
         'tetapan_peringatan',

@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed } from 'vue'
+import { usePage } from '@inertiajs/vue3'
 import SidebarLink from './SidebarLink.vue'
 import SidebarDropdown from './SidebarDropdown.vue'
 import SidebarSubLink from './SidebarSubLink.vue'
@@ -20,6 +21,7 @@ const open = ref(true)
 const togol = () => { open.value = !open.value }
 
 const role = computed(() => props.user?.role ?? '')
+const bilIsuPpkj = computed(() => Number(usePage().props.bilIsuPpkj ?? 0))
 
 const currentPath = computed(() => window.location.pathname)
 
@@ -31,20 +33,34 @@ const isPath = (prefix) => {
     return currentPath.value.startsWith(prefix)
 }
 
+// Seksyen Pengurusan dikenal pasti dari ?seksyen= dan ?jenis= dalam URL
+const isPengurusan = (seksyen, jenis = null) => {
+    const q = new URLSearchParams(window.location.search)
+    return currentPath.value === '/pengurusan'
+        && q.get('seksyen') === seksyen
+        && (!jenis || q.get('jenis') === jenis)
+}
+
 const urls = {
     dashboard: '/dashboard',
 
-    pengguna: '/admin/pengguna',
+    pengguna: '/pengurusan?seksyen=pengguna',
 
-    lantikanPpkj: '/admin/lantikan/ppkj',
+    lantikanPpkj: '/pengurusan?seksyen=lantikan&jenis=ppkj',
 
-    lantikanPka: '/admin/lantikan/pka',
+    lantikanPka: '/pengurusan?seksyen=lantikan&jenis=pka',
 
-    bahagian: '/admin/bahagian',
+    bahagian: '/pengurusan?seksyen=bahagian',
 
     logAudit: '/admin/log-audit',
 
     ppkjPengesahan: '/ppkj/pengesahan',
+
+    ppkjIsu: '/ppkj/isu',
+
+    ppkjTemplatSurat: '/ppkj/templat-surat',
+
+    muatTurun: '/muat-turun-laporan',
 
     pkaJadual: '/pka/jadual',
 
@@ -153,7 +169,7 @@ const urls = {
                     </p>
 
 
-                    <SidebarLink :href="urls.pengguna" :active="isPath('/admin/pengguna')" label=" Pengguna"
+                    <SidebarLink :href="urls.pengguna" :active="isPengurusan('pengguna')" label=" Pengguna"
                         short-label="Pengguna" :open="open">
                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-6">
                             <path fill-rule="evenodd"
@@ -166,7 +182,7 @@ const urls = {
                     </SidebarLink>
 
 
-                    <SidebarLink :href="urls.bahagian" :active="isPath('/admin/bahagian')" label=" Bahagian"
+                    <SidebarLink :href="urls.bahagian" :active="isPengurusan('bahagian')" label=" Bahagian"
                         short-label="Bahagian" :open="open">
                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-6">
                             <path fill-rule="evenodd"
@@ -177,7 +193,7 @@ const urls = {
                     </SidebarLink>
 
 
-                    <SidebarDropdown :active="isPath('/admin/lantikan')" label="Lantikan" short-label="Lantik"
+                    <SidebarDropdown :active="isPengurusan('lantikan')" label="Lantikan" short-label="Lantik"
                         :open="open">
                         <template #icon>
                             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"
@@ -188,11 +204,11 @@ const urls = {
 
                         </template>
 
-                        <SidebarSubLink :href="urls.lantikanPpkj" :active="isPath(urls.lantikanPpkj)" label="PPKJ" />
-                        <SidebarSubLink :href="urls.lantikanPka" :active="isPath(urls.lantikanPka)" label="PKA" />
+                        <SidebarSubLink :href="urls.lantikanPpkj" :active="isPengurusan('lantikan', 'ppkj')" label="PPKJ" />
+                        <SidebarSubLink :href="urls.lantikanPka" :active="isPengurusan('lantikan', 'pka')" label="PKA" />
                     </SidebarDropdown>
 
-                    <SidebarLink href="/admin/surat-lantikan" :active="isPath('/admin/surat-lantikan')"
+                    <SidebarLink href="/pengurusan?seksyen=surat" :active="isPengurusan('surat')"
                         label="Surat Lantikan" short-label="Surat" :open="open">
                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-6">
                             <path fill-rule="evenodd"
@@ -243,21 +259,23 @@ const urls = {
                         Pentadbiran
                     </p>
 
-                    <SidebarLink :href="urls.pengguna" :active="isPath('/admin/pengguna')" label=" Pengguna"
-                        short-label="Pengguna" :open="open">
-                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-6">
-                            <path fill-rule="evenodd"
-                                d="M8.25 6.75a3.75 3.75 0 1 1 7.5 0 3.75 3.75 0 0 1-7.5 0ZM15.75 9.75a3 3 0 1 1 6 0 3 3 0 0 1-6 0ZM2.25 9.75a3 3 0 1 1 6 0 3 3 0 0 1-6 0ZM6.31 15.117A6.745 6.745 0 0 1 12 12a6.745 6.745 0 0 1 6.709 7.498.75.75 0 0 1-.372.568A12.696 12.696 0 0 1 12 21.75c-2.305 0-4.47-.612-6.337-1.684a.75.75 0 0 1-.372-.568 6.787 6.787 0 0 1 1.019-4.38Z"
-                                clip-rule="evenodd" />
-                            <path
-                                d="M5.082 14.254a8.287 8.287 0 0 0-1.308 5.135 9.687 9.687 0 0 1-1.764-.44l-.115-.04a.563.563 0 0 1-.373-.487l-.01-.121a3.75 3.75 0 0 1 3.57-4.047ZM20.226 19.389a8.287 8.287 0 0 0-1.308-5.135 3.75 3.75 0 0 1 3.57 4.047l-.01.121a.563.563 0 0 1-.373.486l-.115.04c-.567.2-1.156.349-1.764.441Z" />
-                        </svg>
+                    <!-- Pengguna & Bahagian dipindah ke Tetapan (seksyen Admin sahaja) -->
+                      <!-- PKA & Admin: profil dalam Tetapan -->
+                <!-- Demo SPB 9/12/2026 perkara 9: Admin/Superadmin tiada halaman laporan lain, jadi menu Laporan = muat turun.
+                     PKA & PPKJ: section muat turun berada dalam halaman Laporan masing-masing. -->
+                <SidebarLink v-if="['superadmin', 'admin'].includes(role)"
+                    :href="urls.muatTurun" :active="isPath(urls.muatTurun)" label="Laporan" short-label="Laporan" :open="open">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-6">
+  <path d="M5.625 1.5c-1.036 0-1.875.84-1.875 1.875v17.25c0 1.035.84 1.875 1.875 1.875h12.75c1.035 0 1.875-.84 1.875-1.875V12.75A3.75 3.75 0 0 0 16.5 9h-1.875a1.875 1.875 0 0 1-1.875-1.875V5.25A3.75 3.75 0 0 0 9 1.5H5.625Z" />
+  <path d="M12.971 1.816A5.23 5.23 0 0 1 14.25 5.25v1.875c0 .207.168.375.375.375H16.5a5.23 5.23 0 0 1 3.434 1.279 9.768 9.768 0 0 0-6.963-6.963Z" />
+</svg>
 
-                    </SidebarLink>
+                </SidebarLink>
 
 
-                    <SidebarLink :href="urls.bahagian" :active="isPath('/admin/bahagian')" label=" Bahagian"
-                        short-label="Bahagian" :open="open">
+
+                    <SidebarLink :href="'/pengurusan'" :active="isPath('/pengurusan')" label=" Pengurusan"
+                        short-label="Pengurusan" :open="open">
                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-6">
                             <path fill-rule="evenodd"
                                 d="M3 2.25a.75.75 0 0 0 0 1.5v16.5h-.75a.75.75 0 0 0 0 1.5H15v-18a.75.75 0 0 0 0-1.5H3ZM6.75 19.5v-2.25a.75.75 0 0 1 .75-.75h3a.75.75 0 0 1 .75.75v2.25a.75.75 0 0 1-.75.75h-3a.75.75 0 0 1-.75-.75ZM6 6.75A.75.75 0 0 1 6.75 6h.75a.75.75 0 0 1 0 1.5h-.75A.75.75 0 0 1 6 6.75ZM6.75 9a.75.75 0 0 0 0 1.5h.75a.75.75 0 0 0 0-1.5h-.75ZM6 12.75a.75.75 0 0 1 .75-.75h.75a.75.75 0 0 1 0 1.5h-.75a.75.75 0 0 1-.75-.75ZM10.5 6a.75.75 0 0 0 0 1.5h.75a.75.75 0 0 0 0-1.5h-.75Zm-.75 3.75A.75.75 0 0 1 10.5 9h.75a.75.75 0 0 1 0 1.5h-.75a.75.75 0 0 1-.75-.75ZM10.5 12a.75.75 0 0 0 0 1.5h.75a.75.75 0 0 0 0-1.5h-.75ZM16.5 6.75v15h5.25a.75.75 0 0 0 0-1.5H21v-12a.75.75 0 0 0 0-1.5h-4.5Zm1.5 4.5a.75.75 0 0 1 .75-.75h.008a.75.75 0 0 1 .75.75v.008a.75.75 0 0 1-.75.75h-.008a.75.75 0 0 1-.75-.75v-.008Zm.75 2.25a.75.75 0 0 0-.75.75v.008c0 .414.336.75.75.75h.008a.75.75 0 0 0 .75-.75v-.008a.75.75 0 0 0-.75-.75h-.008ZM18 17.25a.75.75 0 0 1 .75-.75h.008a.75.75 0 0 1 .75.75v.008a.75.75 0 0 1-.75.75h-.008a.75.75 0 0 1-.75-.75v-.008Z"
@@ -265,9 +283,7 @@ const urls = {
                         </svg>
 
                     </SidebarLink>
-
-
-                    <SidebarDropdown :active="isPath('/admin/lantikan')" label="Lantikan" short-label="Lantik"
+                    <!-- <SidebarDropdown :active="isPengurusan('lantikan')" label="Lantikan" short-label="Lantik"
                         :open="open">
                         <template #icon>
                             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"
@@ -278,11 +294,18 @@ const urls = {
 
                         </template>
 
-                        <SidebarSubLink :href="urls.lantikanPpkj" :active="isPath(urls.lantikanPpkj)" label="PPKJ" />
-                        <SidebarSubLink :href="urls.lantikanPka" :active="isPath(urls.lantikanPka)" label="PKA" />
-                    </SidebarDropdown>
+                        <SidebarSubLink :href="urls.lantikanPpkj" :active="isPengurusan('lantikan', 'ppkj')" label="PPKJ" />
+                        <SidebarSubLink :href="urls.lantikanPka" :active="isPengurusan('lantikan', 'pka')" label="PKA" />
+                    </SidebarDropdown> -->
+                       <p v-show="open"
+                        class="px-2 pt-4 text-[11px] font-semibold text-[#A6A1BA] dark:text-[#8F8AA8] uppercase tracking-[.08em]  !pb-0.5">
+                        Tetapan
+                    </p>
+                      <hr class="border-t border-[#ECE8F6] dark:border-white/[.06]">
 
-                    <SidebarLink href="/admin/surat-lantikan" :active="isPath('/admin/surat-lantikan')"
+
+
+                    <!-- <SidebarLink href="/pengurusan?seksyen=surat" :active="isPengurusan('surat')"
                         label="Surat Lantikan" short-label="Surat" :open="open">
                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-6">
                             <path fill-rule="evenodd"
@@ -291,7 +314,7 @@ const urls = {
                             <path
                                 d="M12.971 1.816A5.23 5.23 0 0 1 14.25 5.25v1.875c0 .207.168.375.375.375H16.5a5.23 5.23 0 0 1 3.434 1.279 9.768 9.768 0 0 0-6.963-6.963Z" />
                         </svg>
-                    </SidebarLink>
+                    </SidebarLink> -->
 
                     <SidebarLink href="/tetapan" :active="isPath('/tetapan')" label="Tetapan" short-label="Tetapan"
                         :open="open">
@@ -466,8 +489,16 @@ const urls = {
 
                     </SidebarLink>
 
-                    <SidebarLink href="urls.ppkjIsu" :active="isPath('/ppkj/isu')" label="Isu" short-label="Surat"
-                        :open="open">
+                    <SidebarLink :href="urls.ppkjTemplatSurat" :active="isPath(urls.ppkjTemplatSurat)" label="Templat Surat PKA"
+                        short-label="Templat" :open="open">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-6">
+                            <path fill-rule="evenodd" d="M5.625 1.5c-1.036 0-1.875.84-1.875 1.875v17.25c0 1.035.84 1.875 1.875 1.875h12.75c1.035 0 1.875-.84 1.875-1.875V12.75A3.75 3.75 0 0 0 16.5 9h-1.875a1.875 1.875 0 0 1-1.875-1.875V5.25A3.75 3.75 0 0 0 9 1.5H5.625ZM7.5 15a.75.75 0 0 1 .75-.75h7.5a.75.75 0 0 1 0 1.5h-7.5A.75.75 0 0 1 7.5 15Zm.75 2.25a.75.75 0 0 0 0 1.5H12a.75.75 0 0 0 0-1.5H8.25Z" clip-rule="evenodd" />
+                            <path d="M12.971 1.816A5.23 5.23 0 0 1 14.25 5.25v1.875c0 .207.168.375.375.375H16.5a5.23 5.23 0 0 1 3.434 1.279 9.768 9.768 0 0 0-6.963-6.963Z" />
+                        </svg>
+                    </SidebarLink>
+
+                    <SidebarLink :href="urls.ppkjIsu" :active="isPath('/ppkj/isu')" label="Isu & Aduan" short-label="Isu"
+                        :open="open" :bil="bilIsuPpkj">
                         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-6">
                             <path fill-rule="evenodd"
                                 d="M11.484 2.17a.75.75 0 0 1 1.032 0 11.209 11.209 0 0 0 7.877 3.08.75.75 0 0 1 .722.515 12.74 12.74 0 0 1 .635 3.985c0 5.942-4.064 10.933-9.563 12.348a.749.749 0 0 1-.374 0C6.314 20.683 2.25 15.692 2.25 9.75c0-1.39.223-2.73.635-3.985a.75.75 0 0 1 .722-.516l.143.001c2.996 0 5.718-1.17 7.734-3.08ZM12 8.25a.75.75 0 0 1 .75.75v3.75a.75.75 0 0 1-1.5 0V9a.75.75 0 0 1 .75-.75ZM12 15a.75.75 0 0 0-.75.75v.008c0 .414.336.75.75.75h.008a.75.75 0 0 0 .75-.75v-.008a.75.75 0 0 0-.75-.75H12Z"
@@ -486,6 +517,15 @@ const urls = {
             <div class="pt-3 mt-3 border-t border-[#ECE8F6] dark:border-white/[.06] flex flex-col space-y-1.5" :class="!open && 'items-center'">
 
                 <!-- PKA & Admin: profil dalam Tetapan -->
+                <!-- Demo SPB 9/12/2026 perkara 9: Admin/Superadmin tiada halaman laporan lain, jadi menu Laporan = muat turun.
+                     PKA & PPKJ: section muat turun berada dalam halaman Laporan masing-masing. -->
+                <!-- <SidebarLink v-if="['superadmin', 'admin'].includes(role)"
+                    :href="urls.muatTurun" :active="isPath(urls.muatTurun)" label="Laporan" short-label="Laporan" :open="open">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-6">
+                        <path fill-rule="evenodd" d="M12 2.25a.75.75 0 0 1 .75.75v11.69l3.22-3.22a.75.75 0 1 1 1.06 1.06l-4.5 4.5a.75.75 0 0 1-1.06 0l-4.5-4.5a.75.75 0 1 1 1.06-1.06l3.22 3.22V3a.75.75 0 0 1 .75-.75Zm-9 13.5a.75.75 0 0 1 .75.75v2.25a1.5 1.5 0 0 0 1.5 1.5h13.5a1.5 1.5 0 0 0 1.5-1.5V16.5a.75.75 0 0 1 1.5 0v2.25a3 3 0 0 1-3 3H5.25a3 3 0 0 1-3-3V16.5a.75.75 0 0 1 .75-.75Z" clip-rule="evenodd" />
+                    </svg>
+                </SidebarLink> -->
+
                 <SidebarLink v-if="!['admin', 'pegawai_keselamatan_aras'].includes(role)" :href="urls.profile" :active="isPath(urls.profile)" label="Profil" short-label="Profil"
                     :open="open">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-6">

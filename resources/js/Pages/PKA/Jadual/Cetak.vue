@@ -42,10 +42,10 @@ const pilih = 'block w-full rounded-lg border-gray-300 text-sm shadow-sm focus:b
                     <p class="text-sm text-gray-500 mt-1">Format rasmi Garis Panduan: Lampiran A (harian) dan Lampiran B (mingguan)</p>
                 </div>
                 <div class="flex gap-2">
-                    <Link href="/pka/jadual" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition">← Kembali</Link>
+                    <Link href="/pka/jadual" class="px-4 py-2 butang-putih text-gray-700 rounded-full hover:bg-gray-300 transition">← Kembali</Link>
                     <a :href="urlPdf"
-                        :class="['inline-flex items-center gap-2 px-4 py-2 text-white rounded-lg transition',
-                            bilanganLampiran ? 'bg-red-600 hover:bg-red-700' : 'bg-red-300 pointer-events-none']">
+                        :class="['inline-flex items-center gap-2 px-4 py-2 text-white rounded-full transition',
+                            bilanganLampiran ? 'butang-merah hover:bg-red-700' : 'bg-red-300 pointer-events-none']">
                         <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                 d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l4.414 4.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />

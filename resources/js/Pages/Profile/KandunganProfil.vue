@@ -68,6 +68,10 @@ const simpanKataLaluan = () =>
                         <dt class="text-[#5a6a85]">Aras</dt>
                         <dd class="font-semibold">{{ user.aras }}</dd>
                     </div>
+                    <div v-if="user.aras && user.role === 'pegawai_keselamatan_aras'" class="flex justify-between gap-4 py-2.5">
+                        <dt class="text-[#5a6a85]">Sayap</dt>
+                        <dd class="font-semibold">{{ user.sayap ? (user.sayap === 'kiri' ? 'Kiri' : 'Kanan') : '-' }}</dd>
+                    </div>
                     <div v-if="sejak" class="flex justify-between gap-4 py-2.5">
                         <dt class="text-[#5a6a85]">Ahli sejak</dt>
                         <dd class="font-semibold capitalize">{{ sejak }}</dd>

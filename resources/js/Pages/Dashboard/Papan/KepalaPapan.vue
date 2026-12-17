@@ -1,10 +1,10 @@
 <script setup>
-// Salam, jam & butang tindakan (ikut peranan), arkib, tetapan kad dan mod susun
+// Salam, jam & butang tindakan (ikut peranan), arkib, kad dipadam, tetapan kad dan mod susun
 import { computed } from 'vue'
 import { Link } from '@inertiajs/vue3'
 import {
     faArrowsUpDownLeftRight, faBoxArchive, faCalendarDays, faCalendarPlus, faClipboardList, faEnvelopeOpenText,
-    faFileCircleCheck, faFileLines, faFloppyDisk, faGear, faLayerGroup, faPrint, faRotateLeft, faUserPlus, faUserShield,
+    faFileCircleCheck, faFileLines, faFloppyDisk, faGear, faLayerGroup, faPrint, faRotateLeft, faTrashCan, faUserPlus, faUserShield,
 } from '@fortawesome/free-solid-svg-icons'
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
 import { useJamPapan } from './useJamPapan'
@@ -30,7 +30,7 @@ const namaPenuh = computed(() => (props.user.name ?? '').toLowerCase()
     .replace(/\b(Bin|Binti|Bt|A\/L|A\/P)\b/g, w => w.toLowerCase()))
 
 const { salam, jam, ampm, jamIso, tarikhHariIni } = useJamPapan()
-const { arkib, bukaArkib, namaKad, pulihkan, modSusun, togolSusun } = usePenyusunKad()
+const { arkib, bukaArkib, namaKad, pulihkan, padamKad, senaraiDipadam, bukaPadam, kembalikan, padamKekal, bolehPadamKekal, modSusun, togolSusun } = usePenyusunKad()
 </script>
 
 <template>
@@ -55,7 +55,7 @@ const { arkib, bukaArkib, namaKad, pulihkan, modSusun, togolSusun } = usePenyusu
                 <span class="tip" role="tooltip">{{ peranan.kedua.label }}</span>
             </Link>
             <div v-if="arkib.length" class="relative">
-                <button type="button" @click="bukaArkib = !bukaArkib" :aria-expanded="bukaArkib" aria-label="Kad diarkib"
+                <button type="button" @click="bukaArkib = !bukaArkib; bukaPadam = false" :aria-expanded="bukaArkib" aria-label="Kad diarkib"
                     class="butang-ikon butang-kaca group/btn">
                     <FontAwesomeIcon :icon="faBoxArchive" class="text-[17px]" />
                     <span
@@ -74,6 +74,40 @@ const { arkib, bukaArkib, namaKad, pulihkan, modSusun, togolSusun } = usePenyusu
                             <button type="button" @click="pulihkan(w)"
                                 class="inline-flex shrink-0 items-center gap-1.5 h-8 px-3 rounded-full ring-1 ring-[#E1DBF2] dark:ring-white/[.06] text-[12px] font-medium text-[#4B2E91] dark:text-[#C4B5FD] hover:bg-white">
                                 <FontAwesomeIcon :icon="faRotateLeft" /> Pulihkan
+                            </button>
+                            <button type="button" @click="padamKad(w)" :aria-label="`Padam kad ${namaKad(w)}`"
+                                class="grid shrink-0 place-items-center w-8 h-8 -ml-1.5 rounded-full ring-1 ring-[#E1DBF2] dark:ring-white/[.06] text-[12px] text-[#6B6680] dark:text-[#8F8AA8] hover:bg-white hover:text-[#C0392B]">
+                                <FontAwesomeIcon :icon="faTrashCan" />
+                            </button>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+            <div v-if="senaraiDipadam.length" class="relative">
+                <button type="button" @click="bukaPadam = !bukaPadam; bukaArkib = false" :aria-expanded="bukaPadam"
+                    aria-label="Kad dipadam" class="butang-ikon butang-kaca group/btn">
+                    <FontAwesomeIcon :icon="faTrashCan" class="text-[17px]" />
+                    <span
+                        class="absolute -right-1 -top-1 min-w-[20px] h-5 px-1 grid place-items-center rounded-full bg-[#C0392B] text-white text-[11px] font-semibold tabular-nums">{{
+                        senaraiDipadam.length }}</span>
+                    <span class="tip" role="tooltip">Kad dipadam</span>
+                </button>
+                <div v-if="bukaPadam"
+                    class="absolute right-0 top-[calc(100%+10px)] z-50 w-72 rounded-3xl bg-white dark:bg-[#1A1826] p-3 shadow-[0_24px_60px_-20px_rgba(60,35,130,.55)] ring-1 ring-[#EDE7FB]">
+                    <p class="px-2 pb-2 text-[12px] font-semibold uppercase tracking-wider text-[#8E89A6] dark:text-[#8F8AA8]">
+                        Kad dipadam</p>
+                    <ul class="max-h-72 overflow-y-auto">
+                        <li v-for="w in senaraiDipadam" :key="w"
+                            class="flex items-center justify-between gap-3 rounded-2xl px-2 py-2 hover:bg-[#F7F4FE] dark:hover:bg-white/5">
+                            <span class="min-w-0 truncate text-[13px] font-medium">{{ namaKad(w) }}</span>
+                            <button type="button" @click="kembalikan(w)"
+                                class="inline-flex shrink-0 items-center gap-1.5 h-8 px-3 rounded-full ring-1 ring-[#E1DBF2] dark:ring-white/[.06] text-[12px] font-medium text-[#4B2E91] dark:text-[#C4B5FD] hover:bg-white">
+                                <FontAwesomeIcon :icon="faRotateLeft" /> Kembalikan
+                            </button>
+                            <button v-if="bolehPadamKekal(w)" type="button" @click="padamKekal(w)"
+                                :aria-label="`Padam kekal kad ${namaKad(w)}`"
+                                class="grid shrink-0 place-items-center w-8 h-8 -ml-1.5 rounded-full ring-1 ring-[#E1DBF2] dark:ring-white/[.06] text-[12px] text-[#6B6680] dark:text-[#8F8AA8] hover:bg-white hover:text-[#C0392B]">
+                                <FontAwesomeIcon :icon="faTrashCan" />
                             </button>
                         </li>
                     </ul>

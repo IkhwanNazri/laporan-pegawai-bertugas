@@ -70,12 +70,15 @@ class SuratLantikanController extends Controller
         abort_unless(in_array($jenis, LantikanController::DIBENARKAN[auth()->user()->role] ?? [], true), 403);
         abort_unless($user->role === $peranan['role'], 422, "Pengguna ini bukan {$peranan['singkatan']}.");
 
-        $templat = TemplatSurat::aktifUntuk($jenis);
+        $user->loadMissing(['personel.bahagian', 'bahagian']);
+        // PKA: templat PPKJ bahagian pegawai (jika ada), jika tidak templat umum Admin
+        $templat = TemplatSurat::untuk($jenis, $user);
         if (! $templat) {
             return back()->with('error', "Tiada templat surat aktif bagi lantikan {$peranan['singkatan']}. Sila sediakan di menu Surat Lantikan.");
         }
-
-        $user->loadMissing(['personel.bahagian', 'bahagian']);
+        if ($templat->perluNoRujukan()) {
+            return back()->with('error', "Templat \"{$templat->nama}\" yang disediakan PPKJ belum ada nombor fail rujukan. Sila isi di menu Surat Lantikan dahulu.");
+        }
         $kandungan = Pdf::loadView('surat.lantikan', ['surat' => $templat->isi(TemplatSurat::nilaiUntuk($user, $jenis)), 'pdf' => true])
             ->setPaper('a4', 'portrait')->output();
 
@@ -124,8 +127,8 @@ class SuratLantikanController extends Controller
         abort_unless(in_array($jenis, LantikanController::DIBENARKAN[auth()->user()->role] ?? [], true), 403);
         abort_unless($user->role === $peranan['role'], 422, "Pengguna ini bukan {$peranan['singkatan']}.");
 
-        $templat = TemplatSurat::aktifUntuk($jenis) ?? abort(404, 'Tiada templat aktif.');
         $user->loadMissing(['personel.bahagian', 'bahagian']);
+        $templat = TemplatSurat::untuk($jenis, $user) ?? abort(404, 'Tiada templat aktif.');
 
         return view('surat.lantikan', ['surat' => $templat->isi(TemplatSurat::nilaiUntuk($user, $jenis)), 'pdf' => false]);
     }
@@ -195,12 +198,11 @@ class SuratLantikanController extends Controller
         $user = auth()->user();
         $peranan = LantikanController::JENIS[$surat->jenis] ?? abort(404);
 
-        $templat = TemplatSurat::aktifUntuk($surat->jenis);
+        $user->loadMissing(['personel.bahagian', 'bahagian']);
+        $templat = TemplatSurat::untuk($surat->jenis, $user);
         if (! $templat) {
             return back()->with('error', 'Tiada templat surat aktif. Sila hubungi Admin.');
         }
-
-        $user->loadMissing(['personel.bahagian', 'bahagian']);
         $kandungan = Pdf::loadView('surat.lantikan', [
             'surat' => $templat->isi(TemplatSurat::nilaiUntuk($user, $surat->jenis)),
             'pdf' => true,
@@ -292,15 +294,21 @@ class SuratLantikanController extends Controller
             return false;
         }
 
+        // Perkara 2c: salinan makluman e-mel lantikan PKA kepada PPKJ bahagian pegawai
+        $salinan = $surat->jenis === 'pka' && $user->bahagian_id
+            ? User::where('role', 'penolong_pegawai_keselamatan_jabatan')->where('bahagian_id', $user->bahagian_id)->get()
+                ->map(fn (User $p) => $p->emailRasmi())->filter()->unique()->values()->all()
+            : [];
+
         try {
-            Mail::to($email)->send(new SuratLantikanMail($surat, $namaPeranan));
+            Mail::to($email)->cc($salinan)->send(new SuratLantikanMail($surat, $namaPeranan));
         } catch (\Throwable $e) {
             report($e);
 
             return false;
         }
 
-        LogAudit::rekod('hantar_emel', 'lantikan', "E-mel surat lantikan dihantar kepada {$user->name}.", $user, nilaiBaru: ['kepada' => $email]);
+        LogAudit::rekod('hantar_emel', 'lantikan', "E-mel surat lantikan dihantar kepada {$user->name}.", $user, nilaiBaru: ['kepada' => $email, 'sk' => $salinan]);
 
         return true;
     }

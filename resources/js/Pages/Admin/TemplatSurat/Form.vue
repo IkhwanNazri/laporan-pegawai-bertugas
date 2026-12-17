@@ -8,7 +8,11 @@ import { computed, ref, watch } from 'vue'
 import { Link, useForm } from '@inertiajs/vue3'
 import AppLayout from '../../../Layouts/AppLayout.vue'
 
-const props = defineProps({ templat: Object, pemegang: Object, pemegangKhas: { type: Object, default: () => ({}) }, contoh: Object, jenisLantikan: Object })
+const props = defineProps({
+    templat: Object, pemegang: Object, pemegangKhas: { type: Object, default: () => ({}) }, contoh: Object, jenisLantikan: Object,
+    asas: { type: String, default: '/admin/surat-lantikan' }, // /admin/surat-lantikan | /ppkj/templat-surat
+    ppkj: { type: Boolean, default: false }, // PPKJ: templat PKA bahagian sendiri; no. rujukan diisi Admin
+})
 
 // Pemegang tempat khas jenis lain (cth. {aras} khas PKA) dilumpuhkan
 const bolehGuna = (k) => !props.pemegangKhas[k] || props.pemegangKhas[k].includes(form.jenis)
@@ -25,14 +29,19 @@ const form = useForm({
     penandatangan_nama: props.templat.penandatangan_nama ?? '',
     penandatangan_jawatan: props.templat.penandatangan_jawatan ?? '',
     penandatangan_bahagian: props.templat.penandatangan_bahagian ?? '',
+    salinan_kepada: props.templat.salinan_kepada ?? '',
     akuan_penerimaan: props.templat.akuan_penerimaan ?? true,
     aktif: props.templat.aktif ?? false,
 })
 
 // Nama templat diisi automatik ikut jenis lantikan (tidak perlu ditaip)
-watch(() => form.jenis, (j) => { form.nama = `Surat Lantikan ${j.toUpperCase()}` }, { immediate: true })
+watch(() => form.jenis, (j) => {
+    form.nama = `Surat Lantikan ${j.toUpperCase()}${props.templat.bahagian ? ` (${props.templat.bahagian})` : ''}`
+}, { immediate: true })
 const baharu = !props.templat.id
-const simpan = () => (baharu ? form.post('/admin/surat-lantikan') : form.put(`/admin/surat-lantikan/${props.templat.id}`))
+const simpan = () => (baharu ? form.post(props.asas) : form.put(`${props.asas}/${props.templat.id}`))
+// s.k.: satu penerima bagi setiap baris
+const salinan = computed(() => form.salinan_kepada.split(/\n/).map(b => ganti(b.trim())).filter(Boolean))
 
 // ---- Masukkan pemegang tempat pada kedudukan kursor ----
 const medanAktif = ref('kandungan')
@@ -71,12 +80,16 @@ const input = 'mt-1 block w-full rounded-xl border-white bg-white/80 text-sm sha
                             <span v-if="form.errors.nama" class="text-xs text-red-600">{{ form.errors.nama }}</span>
                         </label>
                         <label class="block text-sm font-medium text-gray-700">Jenis lantikan
-                            <select v-model="form.jenis" :class="input">
+                            <select v-model="form.jenis" :class="input" :disabled="ppkj">
                                 <option v-for="(label, k) in jenisLantikan" :key="k" :value="k">{{ label }}</option>
                             </select>
+                            <span v-if="templat.bahagian" class="text-[11px] text-gray-500">Bahagian: {{ templat.bahagian }}</span>
                         </label>
-                        <label class="block text-sm font-medium text-gray-700">No. rujukan
-                            <input v-model="form.no_rujukan" type="text" :class="input" placeholder="cth. KPN.BKP.PA.100-1/7/1 (3)">
+                        <!-- Demo SPB 9/12/2026 perkara 2a: nombor fail rujukan diisi oleh Admin sahaja -->
+                        <label class="block text-sm font-medium text-gray-700">No. fail rujukan
+                            <input v-model="form.no_rujukan" type="text" :class="[input, ppkj && 'bg-gray-50 text-gray-500 cursor-not-allowed']"
+                                :readonly="ppkj" :placeholder="ppkj ? 'Diisi oleh Admin' : 'cth. KPN.BKP.PA.100-1/7/1 (3)'">
+                            <span v-if="ppkj" class="text-[11px] text-gray-500">Admin akan mengisi nombor fail rujukan. Templat digunakan selepas itu.</span>
                         </label>
                         <label class="block text-sm font-medium text-gray-700 sm:col-span-2">Tajuk (perkara)
                             <input ref="tajukEl" v-model="form.tajuk" type="text" :class="input" @focus="medanAktif = 'tajuk'" required>
@@ -124,20 +137,27 @@ const input = 'mt-1 block w-full rounded-xl border-white bg-white/80 text-sm sha
                             <input v-model="form.penandatangan_bahagian" type="text" :class="input">
                         </label>
                     </div>
+                    <!-- Demo SPB 9/12/2026 perkara 2c: salinan makluman -->
+                    <label class="block text-sm font-medium text-gray-700">Salinan kepada (s.k.)
+                        <textarea v-model="form.salinan_kepada" rows="4" :class="[input, 'leading-6']"
+                            placeholder="Satu penerima bagi setiap baris, cth.&#10;Pegawai Keselamatan Jabatan&#10;Fail Peribadi Pegawai"></textarea>
+                        <span class="text-[11px] text-gray-400">Satu penerima bagi setiap baris. Pemegang tempat seperti {bahagian} dibenarkan.</span>
+                        <span v-if="form.errors.salinan_kepada" class="text-xs text-red-600">{{ form.errors.salinan_kepada }}</span>
+                    </label>
                     <label class="flex items-center gap-2 text-sm text-gray-700">
                         <input v-model="form.akuan_penerimaan" type="checkbox" class="rounded text-[#7C3AED] focus:ring-[#7C3AED]">
                         Sertakan ruangan <strong>Akuan Penerimaan Lantikan</strong> (untuk ditandatangani pegawai)
                     </label>
                     <label class="flex items-center gap-2 text-sm text-gray-700">
                         <input v-model="form.aktif" type="checkbox" class="rounded text-[#7C3AED] focus:ring-[#7C3AED]">
-                        Jadikan templat <strong>aktif</strong> bagi lantikan {{ form.jenis.toUpperCase() }}
+                        Jadikan templat <strong>aktif</strong> bagi lantikan {{ form.jenis.toUpperCase() }}<template v-if="ppkj"> bahagian anda</template>
                     </label>
                 </section>
 
                 <div class="flex items-center gap-3">
                     <button type="submit" :disabled="form.processing"
                         class="h-11 px-6 rounded-full bg-[#5B21B6] text-white text-sm font-semibold shadow hover:bg-[#4C1D95] disabled:opacity-50">Simpan templat</button>
-                    <Link href="/admin/surat-lantikan" class="text-sm font-medium text-gray-600 hover:underline">Batal</Link>
+                    <Link :href="asas" class="text-sm font-medium text-gray-600 hover:underline">Batal</Link>
                 </div>
             </div>
 
@@ -154,7 +174,7 @@ const input = 'mt-1 block w-full rounded-xl border-white bg-white/80 text-sm sha
                         <div class="mt-3 flex justify-end">
                             <table class="text-[12.5px]">
                                 <tbody>
-                                    <tr v-if="form.no_rujukan"><td class="pr-1.5">Ruj. Kami</td><td class="pr-1.5">:</td><td>{{ ganti(form.no_rujukan) }}</td></tr>
+                                    <tr v-if="form.no_rujukan || ppkj"><td class="pr-1.5">Ruj. Kami</td><td class="pr-1.5">:</td><td>{{ ganti(form.no_rujukan) || '(diisi oleh Admin)' }}</td></tr>
                                     <tr><td class="pr-1.5">Tarikh</td><td class="pr-1.5">:</td><td>{{ nilai.tarikh }}</td></tr>
                                 </tbody>
                             </table>
@@ -168,6 +188,15 @@ const input = 'mt-1 block w-full rounded-xl border-white bg-white/80 text-sm sha
                         <p class="font-bold">"BERKHIDMAT UNTUK NEGARA"</p>
                         <p class="mt-3">Saya yang menjalankan amanah,</p>
                         <p class="mt-8 leading-5"><strong>({{ (ganti(form.penandatangan_nama) || 'NAMA PENANDATANGAN').toUpperCase() }})</strong><br>{{ ganti(form.penandatangan_jawatan) }}<br><template v-if="form.penandatangan_bahagian">{{ ganti(form.penandatangan_bahagian) }}<br></template>Kementerian Perpaduan Negara</p>
+                        <table v-if="salinan.length" class="mt-5 text-[12px]">
+                            <tbody>
+                                <tr v-for="(b, i) in salinan" :key="i">
+                                    <td class="w-9 align-top">{{ i === 0 ? 's.k.' : '' }}</td>
+                                    <td class="w-6 align-top">{{ salinan.length > 1 ? `${i + 1}.` : '' }}</td>
+                                    <td>{{ b }}</td>
+                                </tr>
+                            </tbody>
+                        </table>
                         <div v-if="form.akuan_penerimaan" class="mt-6 pt-3 border-t border-dashed border-black">
                             <p class="font-bold">AKUAN PENERIMAAN LANTIKAN</p>
                             <p class="mt-1.5 text-justify">Saya, <strong>{{ nilai.nama }}</strong> (No. K/P: {{ nilai.no_kp }}) dengan ini menerima lantikan sebagai {{ nilai.peranan }} ({{ nilai.singkatan }}) dan akan melaksanakan tanggungjawab yang diamanahkan dengan sebaik-baiknya.</p>

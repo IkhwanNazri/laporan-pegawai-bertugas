@@ -8,27 +8,45 @@ const props = defineProps({
     jadual: { type: Object, default: null },
     bahagians: { type: Array, default: () => [] },
     pegawais: { type: Array, default: () => [] },
+    // Mingguan: satu laporan bagi setiap hari bekerja. [{ tarikh, sudah, akanDatang }]
+    hari: { type: Array, default: () => [] },
+    tarikhDipilih: { type: String, default: null },
+    // Mod kemas kini: draf atau laporan yang belum disahkan PPKJ
+    laporan: { type: Object, default: null },
 })
+const draf = computed(() => props.laporan?.status_pengesahan === 'draf')
+const mingguan = computed(() => props.jadual?.jenis === 'mingguan')
+const bilSudah = computed(() => props.hari.filter(h => h.sudah).length)
+const hariPendek = (t) => new Date(t).toLocaleDateString('ms-MY', { weekday: 'short', day: 'numeric', month: 'short' })
 
 // Dropdown pegawai terakhir: pilih bahagian dulu, kemudian nama pegawai
-const bahagianTerakhir = ref('')
+const bahagianTerakhir = ref(props.pegawais.find(p => p.name === props.laporan?.nama_pegawai_terakhir)?.bahagian_id ?? '')
 const pegawaiIkutBahagian = computed(() =>
     bahagianTerakhir.value ? props.pegawais.filter((p) => p.bahagian_id === bahagianTerakhir.value) : [],
 )
 
 const user = computed(() => usePage().props.auth?.user)
+// Wakil (pegawai ganti pilihan PKA) mengisi bagi pihak pegawai bertugas
+const sebagaiWakil = computed(() => props.jadual && user.value && props.jadual.user_id !== user.value.id)
+const namaPegawaiBertugas = computed(() => props.jadual?.pegawai?.name ?? user.value?.name)
 
 // Bina struktur kosong: status[bil] atau status[bil][index]
 const kosong = () =>
     Object.fromEntries(Object.entries(senaraiSemak).map(([bil, [, sub]]) => [bil, sub ? sub.map(() => '') : '']))
 
+// Gabung nilai tersimpan (draf) ke struktur kosong supaya semua kunci wujud
+const gabung = (asal, simpan) => Object.fromEntries(Object.entries(asal).map(([bil, v]) => [bil,
+    Array.isArray(v) ? v.map((x, i) => simpan?.[bil]?.[i] ?? x) : (simpan?.[bil] ?? v)]))
+
 const form = useForm({
     jadual_id: props.jadual?.id,
-    status: kosong(),
-    catatan: kosong(),
-    ulasan: '',
-    catatan_tambahan: '',
-    nama_pegawai_terakhir: '',
+    tarikh_laporan: props.tarikhDipilih,
+    status: gabung(kosong(), props.laporan?.senarai_semak?.status),
+    catatan: gabung(kosong(), props.laporan?.senarai_semak?.catatan),
+    ulasan: props.laporan?.ulasan ?? '',
+    catatan_tambahan: props.laporan?.catatan_tambahan ?? '',
+    nama_pegawai_terakhir: props.laporan?.nama_pegawai_terakhir ?? '',
+    draf: false,
 })
 
 const pilihan = [
@@ -44,11 +62,16 @@ const setStatus = (bil, index, value) => {
 }
 const nilai = (bil, index) => (index === null ? form.status[bil] : form.status[bil][index])
 
-const tarikh = computed(() => tarikhLaporan(props.jadual?.tarikh))
+const tarikh = computed(() => tarikhLaporan(form.tarikh_laporan ?? props.jadual?.tarikh))
 
 watch(bahagianTerakhir, () => (form.nama_pegawai_terakhir = ''))
 
-const submit = () => form.post('/user/laporan')
+// draf = true: simpan tanpa menghantar kepada PPKJ (boleh disambung kemudian)
+const submit = (simpanDraf = false) => {
+    form.draf = simpanDraf
+    if (props.laporan) form.put(`/user/laporan/${props.laporan.id}`)
+    else form.post('/user/laporan')
+}
 </script>
 
 <template>
@@ -61,16 +84,46 @@ const submit = () => form.post('/user/laporan')
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm text-gray-700">
                     <div>
                         <p><span class="font-semibold inline-block w-40">Bahagian/ Unit:</span>{{ jadual.bahagian?.nama_bahagian ?? 'BPM' }}</p>
-                        <p><span class="font-semibold inline-block w-40">Nama Pegawai:</span><span class="uppercase">{{ user?.name }}</span></p>
+                        <p><span class="font-semibold inline-block w-40">Nama Pegawai:</span><span class="uppercase">{{ namaPegawaiBertugas }}</span></p>
+                        <p v-if="sebagaiWakil"><span class="font-semibold inline-block w-40">Diisi oleh (wakil):</span><span class="uppercase">{{ user?.name }}</span></p>
                     </div>
                     <div>
                         <p><span class="font-semibold inline-block w-40">Aras:</span>{{ jadual.aras }}</p>
                         <p><span class="font-semibold inline-block w-40">Tarikh:</span>{{ tarikh }}</p>
                     </div>
                 </div>
+
+                <p v-if="sebagaiWakil" class="mt-4 rounded-lg bg-blue-50 border border-blue-200 px-4 py-2.5 text-sm text-blue-800">
+                    Anda mengisi laporan ini sebagai <strong>wakil</strong> bagi pihak {{ namaPegawaiBertugas }}. Tugas akan
+                    direkodkan atas nama pegawai bertugas.
+                </p>
+                <p v-if="laporan" class="mt-4 rounded-lg bg-amber-50 border border-amber-200 px-4 py-2.5 text-sm text-amber-800">
+                    {{ draf ? `Draf ${laporan.kod_laporan}: semak dan kemas kini sebelum dihantar kepada PPKJ.`
+                        : `Mengemas kini ${laporan.kod_laporan} (belum disahkan PPKJ).` }}
+                </p>
+
+                <!-- Mingguan: pilih hari yang hendak dilaporkan (1 hari = 1 laporan) -->
+                <div v-if="mingguan && !laporan" class="mt-5">
+                    <p class="text-sm font-semibold text-gray-700">Jadual mingguan: pilih hari laporan
+                        <span class="font-normal text-gray-500">({{ bilSudah }}/{{ hari.length }} laporan dihantar)</span></p>
+                    <div class="mt-2 flex flex-wrap gap-2" role="radiogroup" aria-label="Hari laporan">
+                        <button v-for="h in hari" :key="h.tarikh" type="button" role="radio"
+                            :aria-checked="form.tarikh_laporan === h.tarikh" :disabled="h.sudah || h.akanDatang"
+                            @click="form.tarikh_laporan = h.tarikh"
+                            :class="['px-3 py-1.5 rounded-lg border text-sm font-medium transition-colors',
+                                form.tarikh_laporan === h.tarikh ? 'bg-purple-900 text-white border-purple-900'
+                                : h.sudah ? 'bg-green-50 text-green-700 border-green-200 cursor-not-allowed'
+                                : h.akanDatang ? 'bg-gray-50 text-gray-400 border-gray-200 cursor-not-allowed'
+                                : 'bg-white text-gray-700 border-gray-300 hover:border-purple-700']">
+                            {{ hariPendek(h.tarikh) }}<span v-if="h.sudah"> ✓</span>
+                        </button>
+                    </div>
+                    <p v-if="!form.tarikh_laporan" class="mt-2 text-sm text-gray-500">Tiada hari yang boleh dilaporkan
+                        sekarang. Laporan boleh dihantar pada hari bertugas.</p>
+                </div>
             </div>
 
-            <form @submit.prevent="submit">
+            <form @submit.prevent="submit(false)">
                 <div class="p-4 sm:p-6">
                     <div v-if="Object.keys(form.errors).length" class="p-4 mb-4 bg-red-100 border border-red-400 text-red-700 rounded-xl text-sm">
                         <li v-for="(msg, key) in form.errors" :key="key">{{ msg }}</li>
@@ -166,9 +219,13 @@ const submit = () => form.post('/user/laporan')
 
                 <div class="px-6 py-5 border-t border-gray-200 flex flex-col sm:flex-row justify-end gap-3">
                     <Link href="/user/jadual" class="px-5 py-2.5 bg-gray-100 text-gray-700 rounded-lg text-sm font-medium text-center hover:bg-gray-200">Batal</Link>
-                    <button type="submit" :disabled="form.processing"
+                    <button v-if="!laporan || draf" type="button" @click="submit(true)" :disabled="form.processing || !form.tarikh_laporan"
+                        class="px-5 py-2.5 bg-white text-purple-900 border border-purple-300 rounded-lg text-sm font-medium hover:bg-purple-50 disabled:opacity-50">
+                        Simpan Draf
+                    </button>
+                    <button type="submit" :disabled="form.processing || !form.tarikh_laporan"
                         class="px-6 py-2.5 bg-purple-900 text-white rounded-lg text-sm font-medium hover:bg-purple-800 shadow-sm disabled:opacity-50">
-                        {{ form.processing ? 'Menghantar...' : 'Hantar Laporan' }}
+                        {{ form.processing ? 'Menghantar...' : laporan && !draf ? 'Simpan Kemas Kini' : 'Hantar kepada PPKJ' }}
                     </button>
                 </div>
             </form>

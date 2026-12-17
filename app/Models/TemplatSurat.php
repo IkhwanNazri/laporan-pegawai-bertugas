@@ -8,6 +8,10 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * Templat surat lantikan PKA / PPKJ.
  * Medan teks boleh mengandungi pemegang tempat seperti {nama}, diganti semasa surat dijana.
+ *
+ * bahagian_id null  = templat umum (Admin).
+ * bahagian_id diisi = templat surat PKA yang disediakan oleh PPKJ bahagian itu (Demo SPB 9/12/2026
+ * perkara 2a); nombor fail rujukan diisi oleh Admin sebelum boleh digunakan.
  */
 class TemplatSurat extends Model
 {
@@ -43,9 +47,45 @@ class TemplatSurat extends Model
         return $this->belongsTo(User::class, 'dikemas_kini_oleh');
     }
 
+    public function pembuat()
+    {
+        return $this->belongsTo(User::class, 'dibuat_oleh');
+    }
+
+    public function bahagian()
+    {
+        return $this->belongsTo(Bahagian::class);
+    }
+
+    /** Templat umum (Admin) yang aktif bagi jenis lantikan */
     public static function aktifUntuk(string $jenis): ?self
     {
-        return static::where('jenis', $jenis)->where('aktif', true)->latest('updated_at')->first();
+        return static::where('jenis', $jenis)->whereNull('bahagian_id')->where('aktif', true)->latest('updated_at')->first();
+    }
+
+    /** Templat aktif yang disediakan PPKJ bagi bahagian tertentu */
+    public static function aktifBahagian(string $jenis, ?string $bahagianId): ?self
+    {
+        return $bahagianId
+            ? static::where('jenis', $jenis)->where('bahagian_id', $bahagianId)->where('aktif', true)->latest('updated_at')->first()
+            : null;
+    }
+
+    /**
+     * Templat untuk menjana surat seorang pegawai: surat PKA guna templat PPKJ bahagian pegawai
+     * jika ada, jika tidak templat umum Admin.
+     */
+    public static function untuk(string $jenis, ?User $user): ?self
+    {
+        $bahagianId = $user?->bahagian_id ?? $user?->personel?->bahagianSistem()?->id;
+
+        return ($jenis === 'pka' ? static::aktifBahagian($jenis, $bahagianId) : null) ?? static::aktifUntuk($jenis);
+    }
+
+    /** Templat PPKJ yang belum diisi nombor fail rujukan oleh Admin (belum boleh digunakan) */
+    public function perluNoRujukan(): bool
+    {
+        return $this->bahagian_id !== null && trim((string) $this->no_rujukan) === '';
     }
 
     /** Nilai pemegang tempat bagi seorang pegawai */
@@ -119,6 +159,9 @@ class TemplatSurat extends Model
             'penandatangan_nama' => static::ganti($this->penandatangan_nama, $nilai),
             'penandatangan_jawatan' => static::ganti($this->penandatangan_jawatan, $nilai),
             'penandatangan_bahagian' => static::ganti($this->penandatangan_bahagian, $nilai),
+            // s.k. (salinan kepada): satu penerima bagi setiap baris
+            'salinan_kepada' => collect(preg_split('/\R/', (string) $this->salinan_kepada))
+                ->map(fn ($b) => trim(static::ganti($b, $nilai)))->filter()->values()->all(),
             'akuan_penerimaan' => $this->akuan_penerimaan,
             'nilai' => $nilai,
         ];

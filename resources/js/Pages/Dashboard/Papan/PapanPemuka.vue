@@ -31,6 +31,7 @@ const props = defineProps({
     user: { type: Object, required: true },
     susunan: { type: Object, default: null }, // susunan kad yang disimpan pengguna
     kadSendiri: { type: Array, default: () => [] }, // kad tersuai dari Tetapan (PKA & Admin)
+    kadDipadam: { type: Array, default: () => [] }, // kad tersuai yang dipadam (soft delete)
 })
 
 const tolok = computed(() => kiraTolok(props.papan.statistik))
