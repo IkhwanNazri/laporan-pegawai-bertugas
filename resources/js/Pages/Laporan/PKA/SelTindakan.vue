@@ -17,8 +17,9 @@ const props = defineProps({
 const emit = defineEmits(['hantar-ppkj'])
 
 const PILIHAN_TINDAKAN = [
+    // `nilai` mesti sama dengan senarai `in:` dalam LaporanPkaController::selesaikanLaporan
     { nilai: 'Tiada', label: 'Tiada' },
-    { nilai: 'Sedang', label: 'Sedang' },
+    { nilai: 'Belum', label: 'Belum' },
     { nilai: 'Selesai', label: 'Selesai' },
 ]
 

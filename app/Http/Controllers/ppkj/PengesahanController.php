@@ -104,7 +104,7 @@ class PengesahanController extends Controller
         MaklumanLaporan::kePka(
             $laporan,
             'Laporan Disahkan oleh PPKJ',
-            "Laporan {$laporan->kod_laporan} telah disahkan oleh PPKJ dan dipulangkan kepada anda.{$ulasanPka} Sila semak ulasan dan tetapkan tindakan (Sudah / Belum Bertindak).",
+            "Laporan {$laporan->kod_laporan} telah disahkan oleh PPKJ dan dipulangkan kepada anda.{$ulasanPka} Sila semak ulasan dan tetapkan tindakan (Tiada / Belum / Selesai).",
             'disahkan',
         );
 

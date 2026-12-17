@@ -4,7 +4,7 @@ import { Link, router, useForm } from '@inertiajs/vue3'
 import AppLayout from '../../../Layouts/AppLayout.vue'
 import Pagination from '../../Components/Pagination.vue'
 import LaporanPaparan from '../LaporanPaparan.vue'
-import { formatTarikh, ringkas } from '../statusLaporan.js'
+import { formatTarikh } from '../statusLaporan.js'
 import { useSahkan } from '../../../composables/useSahkan.js'
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
 import { faTrashCan, faPenToSquare, faEye } from '@fortawesome/free-solid-svg-icons'
@@ -29,7 +29,7 @@ const TAB = [
     { kunci: 'semua', label: 'Semua' },
     { kunci: 'menunggu_ppkj', label: 'Menunggu PPKJ' },
     // { kunci: 'sudah_bertindak', label: 'Sudah Bertindak' },
-    { kunci: 'sedang_bertindak', label: 'Sedang Bertindak' },
+    { kunci: 'belum', label: 'Belum' },
     { kunci: 'selesai', label: 'Selesai' },
 ]
 const cari = ref(props.tapis.cari ?? '')
@@ -110,7 +110,7 @@ const tutupPratonton = () => { dilihat.value = null }
 
 // ---------------- Edit (modal) ----------------
 const diedit = ref(null)
-const STATUS_TINDAKAN = ['Tiada', 'Sudah Bertindak', 'Belum Bertindak']
+const STATUS_TINDAKAN = ['Tiada', 'Belum', 'Selesai']
 const borangEdit = useForm({ ulasan: '', catatan_tambahan: '', nama_pegawai_terakhir: '', ulasan_ppkj: '', status_tindakan_pka: '' })
 const bukaEdit = (l) => {
     diedit.value = l
@@ -205,7 +205,7 @@ const hantarPpkj = async (id) => {
                             <th class="p-3">Tarikh Tugas</th>
                             <th class="p-3">Pegawai</th>
                             <th class="p-3">Bahagian / Aras</th>
-                            <th class="p-3 w-1/4">Ulasan Pegawai</th>
+                            <th class="p-3 w-1/4">Catatan Kerosakan / Isu</th>
                             <th class="p-3 text-center text-red-500">Tindakan Lanjut Diperlukan?</th>
                             <th class="p-3 text-right"><span class="sr-only">Urus</span></th>
                         </tr>
@@ -223,7 +223,18 @@ const hantarPpkj = async (id) => {
                                 <p v-if="l.penghantar && l.penghantar.id !== l.jadual?.user_id" class="text-xs text-gray-500">Dihantar oleh wakil: {{ l.penghantar.name }}</p></td>
                             <td class="p-3 align-top">{{ l.jadual?.bahagian?.kod_bahagian ?? '-' }} ({{ l.jadual?.aras
                             }})</td>
-                            <td class="p-3 align-top text-gray-600">{{ ringkas(l.ulasan) }}</td>
+                            <td class="p-3 align-top text-gray-600">
+                                <ul v-if="l.isu?.length" class="space-y-1.5">
+                                    <li v-for="(i, k) in l.isu" :key="k" class="flex gap-2">
+                                        <span class="mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded bg-red-500 text-[10px] font-bold text-white">X</span>
+                                        <span>
+                                            <span class="text-gray-800">{{ i.perkara }}</span>
+                                            <span v-if="i.catatan" class="block text-xs text-gray-500">Catatan: {{ i.catatan }}</span>
+                                        </span>
+                                    </li>
+                                </ul>
+                                <p v-else class="text-gray-400">Tiada ulasan</p>
+                            </td>
 
                             <td class="p-3 align-top border-l border-gray-100">
                                 <SelTindakan :laporan="l" @hantar-ppkj="hantarPpkj" />

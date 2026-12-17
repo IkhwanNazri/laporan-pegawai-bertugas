@@ -19,8 +19,8 @@ class LaporanPkaController extends Controller
     public const TAB = [
         'semua' => null,
         'menunggu_ppkj' => ['dihantar_ppkj', 'dihantar', 'dalam_proses', 'menunggu_pka'],
-        'sudah_bertindak' => ['disahkan'],
-        'belum_bertindak' => ['menunggu_tindakan_user', 'ditolak'],
+        'sedang_bertindak' => ['disahkan'], // tiada tab dalam UI sekarang; kekal dalam "Semua"
+        'belum' => ['menunggu_tindakan_user', 'ditolak'], // kunci mesti sama dengan TAB dalam Laporan/PKA/Index.vue
         'selesai' => ['selesai'],
     ];
         public const SUSUNAN = [
@@ -31,6 +31,18 @@ class LaporanPkaController extends Controller
         'nama_asc'    => ['nama', 'asc'],        // nama pegawai A-Z
         'nama_desc'   => ['nama', 'desc'],
     ];
+
+    /** Nilai tindakan PKA yang dibenarkan (nilai lama 'Sudah/Belum Bertindak' masih diterima untuk data sedia ada) */
+    private const TINDAKAN = 'Tiada,Belum,Selesai,Sudah Bertindak,Belum Bertindak';
+
+    /** Tiada/Selesai (dan 'Sudah Bertindak' lama) -> selesai; Belum -> pulang kepada pegawai */
+    private static function statusDaripadaTindakan(string $tindakan): string
+    {
+        return match ($tindakan) {
+            'Belum', 'Belum Bertindak' => 'menunggu_tindakan_user',
+            default => 'selesai',
+        };
+    }
 
     public function index(Request $request)
     {
@@ -73,7 +85,9 @@ $bulan = preg_match('/^\d{4}-\d{2}(-\d{2})?$/', $bulan) ? $bulan : ''; // terima
             })
             ->orderBy('created_at', 'desc')
             ->paginate(10)
-            ->withQueryString();
+            ->withQueryString()
+            // Perkara bertanda X (rosak / tidak patuh) beserta catatan pegawai bertugas
+            ->through(fn (LaporanBertugas $l) => [...$l->toArray(), 'isu' => $l->isu()]);
 
         $kiraan = collect(self::TAB)->map(fn ($status) => $asas()
             ->when($status, fn ($q) => $q->whereIn('status_pengesahan', $status))->count());
@@ -99,16 +113,14 @@ $bulan = preg_match('/^\d{4}-\d{2}(-\d{2})?$/', $bulan) ? $bulan : ''; // terima
             'catatan_tambahan' => 'nullable|string|max:2000',
             'nama_pegawai_terakhir' => 'nullable|string|max:255',
             'ulasan_ppkj' => 'nullable|string|max:2000',
-            'status_tindakan_pka' => 'nullable|in:Tiada,Sudah Bertindak,Belum Bertindak',
+            'status_tindakan_pka' => 'nullable|in:' . self::TINDAKAN,
         ]);
 
         $laporan = LaporanBertugas::skopPka()->dihantar()->findOrFail($id);
 
         // Status tindakan berubah → selaraskan status pengesahan (sama logik dengan selesaikanLaporan)
         if (($data['status_tindakan_pka'] ?? null) && $data['status_tindakan_pka'] !== $laporan->status_tindakan_pka) {
-            $data['status_pengesahan'] = $data['status_tindakan_pka'] === 'Belum Bertindak'
-                ? 'menunggu_tindakan_user'
-                : 'selesai';
+            $data['status_pengesahan'] = self::statusDaripadaTindakan($data['status_tindakan_pka']);
         }
 
         $laporan->update($data);
@@ -254,15 +266,13 @@ $bulan = preg_match('/^\d{4}-\d{2}(-\d{2})?$/', $bulan) ? $bulan : ''; // terima
     public function selesaikanLaporan(Request $request, string $id)
 {
     $request->validate([
-        'status_tindakan_pka' => 'required|in:Tiada,Sudah Bertindak,Belum Bertindak',
+        'status_tindakan_pka' => 'required|in:' . self::TINDAKAN,
     ]);
 
     $laporan = LaporanBertugas::skopPka()->dihantar()->findOrFail($id);
 
     // Tentukan status pengesahan berdasarkan pilihan tindakan
-    $statusPengesahan = ($request->status_tindakan_pka === 'Belum Bertindak')
-                        ? 'menunggu_tindakan_user'
-                        : 'selesai';
+    $statusPengesahan = self::statusDaripadaTindakan($request->status_tindakan_pka);
 
     $laporan->update([
         'status_tindakan_pka' => $request->status_tindakan_pka,
@@ -279,7 +289,7 @@ $bulan = preg_match('/^\d{4}-\d{2}(-\d{2})?$/', $bulan) ? $bulan : ''; // terima
         $selesai ? 'selesai' : 'tindakan',
     );
 
-    $mesej = ($statusPengesahan === 'selesai')
+    $mesej = $selesai
              ? 'Laporan disahkan dan telah selesai sepenuhnya.'
              : 'Status dikemaskini. Menunggu tindakan dan hantaran semula daripada Pegawai Bertugas.';
 
