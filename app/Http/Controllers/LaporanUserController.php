@@ -399,36 +399,8 @@ class LaporanUserController extends Controller
 
 
 
-    /**
-     * Fungsi Helper untuk menghantar notifikasi kepada semua PKA
-     */
-    public function updateUlasan(Request $request, string $id)
-    {
-        $request->validate([
-            'ulasan' => 'required|string',
-        ]);
-
-        $laporan = LaporanBertugas::findOrFail($id);
-        $this->authorize('update', $laporan);
-
-        $laporan->update([
-            'ulasan' => $request->ulasan,
-            'status_tindakan_pka' => 'Sudah Bertindak',
-            'status_pengesahan' => 'selesai',
-        ]);
-
-        // Maklumkan PKA aras berkenaan
-        $namaUser = Auth::user()->name ?? 'Pegawai Bertugas';
-        MaklumanLaporan::kePka(
-            $laporan,
-            'Laporan Telah Diselesaikan',
-            "Pegawai {$namaUser} telah melengkapkan ulasan tindakan bagi laporan {$laporan->kod_laporan}. Status terkini: SELESAI.",
-            'selesai',
-            $namaUser,
-        );
-
-        return redirect()->back()->with('success', 'Ulasan berjaya dikemas kini dan laporan telah diselesaikan sepenuhnya.');
-    }
+    // Tindakan ke atas isu dibuat oleh PKA sahaja (LaporanPkaController::selesaikanLaporan).
+    // Pegawai Bertugas hanya mengisi laporan dan menghantarnya kepada PPKJ.
 
   private function hantarNotifikasiKePpkj(string $tajuk, string $mesej, $url = '#', $kodLaporan = '-', $kategori = 'baharu',$bahagianId = null)
     {

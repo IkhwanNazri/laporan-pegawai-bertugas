@@ -19,7 +19,16 @@ const props = defineProps({
     tapis: { type: Object, default: () => ({ tab: 'semua', cari: '' }) },
     bahagians: { type: Array, default: () => [] },
     muatTurun: { type: Object, default: null }, // pilihan section muat turun laporan
+    bacaSahaja: { type: Boolean, default: false }, // Admin/Superadmin: lihat semua aras, tiada tindakan/ubah/padam
 })
+
+// Label status untuk paparan baca sahaja (tanpa butang tindakan PKA)
+const LABEL_STATUS = {
+    dalam_proses: 'Belum dihantar ke PPKJ', menunggu_pka: 'Belum dihantar ke PPKJ',
+    dihantar_ppkj: 'Menunggu PPKJ', dihantar: 'Menunggu PPKJ',
+    disahkan: 'Disahkan PPKJ', menunggu_tindakan_user: 'Belum bertindak', ditolak: 'Belum bertindak',
+    selesai: 'Selesai',
+}
 
 const { sahkan: sahkanModal } = useSahkan()
 const bukaMuatTurun = ref(false)
@@ -35,6 +44,8 @@ const TAB = [
 const cari = ref(props.tapis.cari ?? '')
 const bulan = ref(props.tapis.bulan ?? '')
 const bahagian = ref(props.tapis.bahagian ?? '')
+const dari = ref(props.tapis.dari ?? '')
+const hingga = ref(props.tapis.hingga ?? '')
 const susun = ref(props.tapis.susun ?? 'tarikh_desc')
 
 const SUSUNAN = [
@@ -66,18 +77,28 @@ const muatSemula = (tab = props.tapis.tab) => router.get('/pka/laporan', {
     ...(cari.value.trim() && { cari: cari.value.trim() }),
     ...(bulan.value && { bulan: bulan.value }),
     ...(bahagian.value && { bahagian: bahagian.value }),
+    ...(dari.value && { dari: dari.value }),
+    ...(hingga.value && { hingga: hingga.value }),
     ...(susun.value !== 'tarikh_desc' && { susun: susun.value }),
 }, { preserveState: true, preserveScroll: true, replace: true })
 
 let tangguh
 watch(cari, () => { clearTimeout(tangguh); tangguh = setTimeout(() => muatSemula(), 400) })
-watch([bulan, bahagian, susun], () => muatSemula())
-const adaTapisan = computed(() => bulan.value || bahagian.value || cari.value || susun.value !== 'tarikh_desc')
+watch([bulan, bahagian, dari, hingga, susun], () => muatSemula())
+const adaTapisan = computed(() => bulan.value || bahagian.value || dari.value || hingga.value || cari.value || susun.value !== 'tarikh_desc')
+
+// Pautan eksport Excel: penapis semasa (tab, carian, bahagian, tempoh)
+const urlEksport = computed(() => '/pka/laporan/eksport?' + new URLSearchParams(Object.entries({
+    tab: props.tapis.tab !== 'semua' ? props.tapis.tab : '',
+    cari: cari.value.trim(), bulan: bulan.value, bahagian: bahagian.value, dari: dari.value, hingga: hingga.value,
+}).filter(([, v]) => v)).toString())
 
 const setSemula = () => {
     cari.value = ''
     bulan.value = ''
     bahagian.value = ''
+    dari.value = ''
+    hingga.value = ''
     susun.value = 'tarikh_desc'
 }
 
@@ -130,6 +151,15 @@ const hantarPpkj = async (id) => {
 
 <template>
     <AppLayout title="Senarai Laporan">
+        <!-- Admin/Superadmin: kembali ke pilihan jenis laporan -->
+        <div v-if="bacaSahaja" class="mb-4 flex items-center gap-3 px-1">
+            <Link href="/laporan-admin"
+                class="inline-flex items-center gap-1.5 rounded-full bg-white/80 px-3 py-1.5 text-[13px] font-semibold text-[#7A3FD1] shadow-sm ring-1 ring-black/5 transition active:scale-95">
+                <svg class="size-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" /></svg>
+                Jenis laporan
+            </Link>
+            <h1 class="text-[22px] font-semibold tracking-[-0.02em]">Laporan Penuh</h1>
+        </div>
         <div class="flex flex-wrap items-center justify-between gap-3">
             <!-- Tab status -->
             <div class="flex flex-wrap gap-1 p-1 rounded-2xl bg-white/70 ring-1 ring-white" role="tablist"
@@ -146,20 +176,25 @@ const hantarPpkj = async (id) => {
         <div class="infline-flex gap-3 space-x-2">
 
 
-            <Link href="/pka/jadual"
+            <Link v-if="!bacaSahaja" href="/pka/jadual"
                 class="inline-flex px-5 py-2.5 butang-kilat text-sm font-medium rounded-full hover:bg-purple-800 shadow-md">
                 + Tambah Laporan
             </Link>
             <!-- Demo SPB 9/12/2026 perkara 9: laporan pematuhan & laporan harian -->
             <button v-if="muatTurun" type="button" @click="bukaMuatTurun = true"
                 class="inline-flex px-5 py-2.5 text-sm font-medium butang-merah hover:bg-purple-50 shadow-md">
-                ⤓ Muat Turun Laporan
+                ⤓ {{ bacaSahaja ? 'Muat Turun Laporan Harian' : 'Muat Turun Laporan' }}
             </button>
+            <!-- Excel: senarai ikut penapis semasa -->
+            <a v-if="bacaSahaja" :href="urlEksport"
+                class="inline-flex px-5 py-2.5 text-sm font-medium butang-hijau shadow-md">
+                ⤓ Muat Turun Excel
+            </a>
         </div>
         </div>
 
         <div class="kad-kaca p-6">
-            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 mb-4">
                 <label class="relative w-full sm:w-80">
                     <span class="sr-only">Cari laporan</span>
                     <svg class="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" fill="none"
@@ -183,6 +218,16 @@ const hantarPpkj = async (id) => {
                     <div class="flex flex-wrap items-center gap-2">
                         <ChipKalendar v-model="bulan" label="Tarikh" />
                         <ChipPilihan v-model="bahagian" label="Bahagian" :pilihan="pilihanBahagian" />
+                        <label class="inline-flex h-9 items-center gap-2 rounded-full bg-white px-3.5 text-[13px] font-medium text-gray-600 ring-1 ring-gray-200">
+                            Dari
+                            <input v-model="dari" type="date" :max="hingga || undefined" aria-label="Tarikh dari"
+                                class="border-0 bg-transparent p-0 text-[13px] text-gray-800 focus:ring-0" />
+                        </label>
+                        <label class="inline-flex h-9 items-center gap-2 rounded-full bg-white px-3.5 text-[13px] font-medium text-gray-600 ring-1 ring-gray-200">
+                            Hingga
+                            <input v-model="hingga" type="date" :min="dari || undefined" aria-label="Tarikh hingga"
+                                class="border-0 bg-transparent p-0 text-[13px] text-gray-800 focus:ring-0" />
+                        </label>
                         <ChipPilihan v-model="susun" label="Susun" ikon="↕" :pilihan="SUSUNAN"
                             nilai-asal="tarikh_desc" />
                         <button v-if="adaTapisan" type="button" @click="setSemula"
@@ -198,31 +243,33 @@ const hantarPpkj = async (id) => {
                 <table class="w-full text-left border-collapse">
                     <thead>
                         <tr class="border-b border-gray-200 text-sm text-gray-500 uppercase bg-white/40">
-                            <th class="p-3 w-10"><input v-model="pilihSemua" type="checkbox"
+                            <th v-if="!bacaSahaja" class="p-3 w-10"><input v-model="pilihSemua" type="checkbox"
                                     aria-label="Pilih semua laporan"
                                     class="rounded border-gray-300 text-purple-700 focus:ring-purple-500" /></th>
-                            <th class="p-3">Kod Laporan</th>
-                            <th class="p-3">Tarikh Tugas</th>
+                            <th class="p-3">Laporan</th>
                             <th class="p-3">Pegawai</th>
                             <th class="p-3">Bahagian / Aras</th>
-                            <th class="p-3 w-1/4">Catatan Kerosakan / Isu</th>
-                            <th class="p-3 text-center text-red-500">Tindakan Lanjut Diperlukan?</th>
+                            <th class="p-3 min-w-[14rem]">Catatan Kerosakan / Isu</th>
+                            <th class="p-3 text-center text-red-500">Tindakan Lanjut</th>
                             <th class="p-3 text-right"><span class="sr-only">Urus</span></th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-100 text-sm">
                         <tr v-for="l in laporans.data" :key="l.id"
                             :class="['hover:bg-white/40', dipilih.includes(l.id) && 'bg-purple-50/60']">
-                            <td class="p-3 align-top"><input v-model="dipilih" type="checkbox" :value="l.id"
+                            <td v-if="!bacaSahaja" class="p-3 align-top"><input v-model="dipilih" type="checkbox" :value="l.id"
                                     :aria-label="`Pilih ${l.kod_laporan}`"
                                     class="rounded border-gray-300 text-purple-700 focus:ring-purple-500" /></td>
-                            <td class="p-3 align-top font-semibold text-purple-900 whitespace-nowrap">{{ l.kod_laporan
-                            }}</td>
-                            <td class="p-3 align-top whitespace-nowrap">{{ formatTarikh(l.tarikh_laporan ?? l.jadual?.tarikh) }}</td>
+                            <td class="p-3 align-top whitespace-nowrap">
+                                <p class="font-semibold text-purple-900">{{ l.kod_laporan }}</p>
+                                <p class="text-xs text-gray-500">{{ formatTarikh(l.tarikh_laporan ?? l.jadual?.tarikh) }}</p>
+                            </td>
                             <td class="p-3 align-top">{{ l.jadual?.pegawai?.name ?? '-' }}
                                 <p v-if="l.penghantar && l.penghantar.id !== l.jadual?.user_id" class="text-xs text-gray-500">Dihantar oleh wakil: {{ l.penghantar.name }}</p></td>
-                            <td class="p-3 align-top">{{ l.jadual?.bahagian?.kod_bahagian ?? '-' }} ({{ l.jadual?.aras
-                            }})</td>
+                            <td class="p-3 align-top">
+                                <p class="font-medium text-gray-800">{{ l.jadual?.bahagian?.kod_bahagian ?? '-' }}</p>
+                                <p class="text-xs text-gray-500">Aras {{ l.jadual?.aras ?? '-' }}</p>
+                            </td>
                             <td class="p-3 align-top text-gray-600">
                                 <ul v-if="l.isu?.length" class="space-y-1.5">
                                     <li v-for="(i, k) in l.isu" :key="k" class="flex gap-2">
@@ -237,7 +284,8 @@ const hantarPpkj = async (id) => {
                             </td>
 
                             <td class="p-3 align-top border-l border-gray-100">
-                                <SelTindakan :laporan="l" @hantar-ppkj="hantarPpkj" />
+                                <p v-if="bacaSahaja" class="text-center text-[13px] font-medium text-gray-700">{{ LABEL_STATUS[l.status_pengesahan] ?? '-' }}</p>
+                                <SelTindakan v-else :laporan="l" @hantar-ppkj="hantarPpkj" />
                             </td>
 <!-- tundakan icon -->
                             <td class="p-3 align-top text-right whitespace-nowrap">
@@ -246,11 +294,11 @@ const hantarPpkj = async (id) => {
                                     class="inline-grid place-items-center w-8 h-8 rounded-full text-gray-600 hover:bg-gray-100">
                                     <FontAwesomeIcon :icon="faEye" />
                                 </button>
-                                <button type="button" @click="bukaEdit(l)" :aria-label="`Edit ${l.kod_laporan}`"
+                                <button v-if="!bacaSahaja" type="button" @click="bukaEdit(l)" :aria-label="`Edit ${l.kod_laporan}`"
                                     class="inline-grid place-items-center w-8 h-8 rounded-full text-purple-800 hover:bg-purple-100">
                                     <FontAwesomeIcon :icon="faPenToSquare" />
                                 </button>
-                                <button type="button" @click="padam(l)" :aria-label="`Padam ${l.kod_laporan}`"
+                                <button v-if="!bacaSahaja" type="button" @click="padam(l)" :aria-label="`Padam ${l.kod_laporan}`"
                                     class="inline-grid place-items-center w-8 h-8 rounded-full text-red-600 hover:bg-red-50">
                                     <FontAwesomeIcon :icon="faTrashCan" />
                                 </button>
@@ -258,7 +306,7 @@ const hantarPpkj = async (id) => {
                         </tr>
 
                         <tr v-if="!laporans.data.length">
-                            <td colspan="8" class="p-6 text-center text-gray-400">Tiada rekod laporan ditemui.</td>
+                            <td :colspan="bacaSahaja ? 6 : 7" class="p-6 text-center text-gray-400">Tiada rekod laporan ditemui.</td>
                         </tr>
                     </tbody>
                 </table>
@@ -267,7 +315,8 @@ const hantarPpkj = async (id) => {
             <Pagination :links="laporans.links" />
         </div>
 
-        <ModalMuatTurun v-if="muatTurun" v-model="bukaMuatTurun" :bahagians="muatTurun.bahagians" :lalai="muatTurun.lalai" />
+        <ModalMuatTurun v-if="muatTurun" v-model="bukaMuatTurun" :bahagians="muatTurun.bahagians" :lalai="muatTurun.lalai"
+            :papar="bacaSahaja ? 'harian' : 'semua'" />
 
         <!-- Modal pratonton laporan penuh -->
         <Teleport to="body">

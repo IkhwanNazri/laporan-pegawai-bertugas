@@ -24,6 +24,18 @@ class LaporanMuatTurunController extends Controller
     /** Laporan dianggap tepat masa jika dihantar sebelum jam ini pada hari bekerja berikutnya (Lampiran C) */
     private const HAD_JAM = '09:00';
 
+    /** Pilihan jenis laporan Admin/Superadmin */
+    public function jenis()
+    {
+        return Inertia::render('Laporan/Admin/JenisLaporan', [
+            'ringkasan' => [
+                'laporan' => \App\Models\LaporanBertugas::dihantar()->count(),
+                'selesai' => \App\Models\LaporanBertugas::dihantar()->where('status_pengesahan', 'selesai')->count(),
+                'jadual' => \App\Models\Jadual::count(),
+            ],
+        ]);
+    }
+
     /** Halaman Laporan Admin/Superadmin (PKA & PPKJ: section dalam halaman laporan masing-masing) */
     public function index(Request $request)
     {

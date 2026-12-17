@@ -68,9 +68,6 @@ Route::middleware(['auth', 'role:pegawai_bertugas'])
 
         Route::patch('/laporan/{id}/hantar-pka', [LaporanUserController::class, 'hantarKePka'])->name('laporan.hantar_pka');
 
-        // DIBETULKAN: Tukar kepada 'laporan.update_ulasan' supaya menjadi 'user.laporan.update_ulasan'
-        Route::patch('/laporan/{id}/update-ulasan', [LaporanUserController::class, 'updateUlasan'])->name('laporan.update_ulasan');
-
         // MESTI LETAK RESOURCE DI BAWAH SEKALI
         Route::resource('/laporan', LaporanUserController::class);
 });
@@ -79,6 +76,23 @@ Route::middleware(['auth', 'role:pegawai_bertugas'])
 // ==========================================
 // 2. PEGAWAI KESELAMATAN ARAS (PKA)
 // ==========================================
+// Senarai jadual & laporan (baca sahaja untuk Admin/Superadmin: lihat semua aras).
+// Skop data ditentukan oleh scopeSkopPka (PKA = aras sendiri; Admin/Superadmin = semua).
+Route::middleware(['auth', 'role:pegawai_keselamatan_aras,admin,superadmin'])
+    ->prefix('pka')->name('pka.')
+    ->group(function () {
+        Route::get('/jadual', [JadualPkaController::class, 'index'])->name('jadual.index');
+        Route::get('/jadual/cetak', [JadualCetakController::class, 'index'])->name('jadual.cetak');
+        Route::get('/jadual/cetak/pratonton', [JadualCetakController::class, 'pratonton'])->name('jadual.cetak.pratonton');
+        Route::get('/jadual/cetak/pdf', [JadualCetakController::class, 'pdf'])->name('jadual.cetak.pdf');
+        Route::get('/laporan', [LaporanPkaController::class, 'index'])->name('laporan.index');
+    });
+
+// Eksport Excel senarai laporan: Admin/Superadmin sahaja
+Route::middleware(['auth', 'role:superadmin,admin'])
+    ->get('/pka/laporan/eksport', [LaporanPkaController::class, 'eksport'])
+    ->name('pka.laporan.eksport');
+
 Route::middleware(['auth', 'role:pegawai_keselamatan_aras'])
     ->prefix('pka') // URL akan jadi /pka/jadual
     ->name('pka.')  // Route akan jadi pka.jadual.index
@@ -86,15 +100,9 @@ Route::middleware(['auth', 'role:pegawai_keselamatan_aras'])
 
         // Pengurusan Jadual
         // Route::get('/jadual-pka', [JadualPkaController::class, 'jadualPka'])->name('jadual.pka.index');
-        Route::get('/jadual', [JadualPkaController::class, 'index'])->name('jadual.index');
         Route::get('/jadual/harian', [JadualPkaController::class, 'harian'])->name('jadual.harian');
         Route::get('/jadual/mingguan', [JadualPkaController::class, 'mingguan'])->name('jadual.mingguan');
          Route::get('/jadual/pilihan', [JadualPkaController::class, 'pilihan'])->name('jadual.pilihan');
-
-        // Lihat & eksport PDF (format Lampiran A/B garis panduan)
-        Route::get('/jadual/cetak', [JadualCetakController::class, 'index'])->name('jadual.cetak');
-        Route::get('/jadual/cetak/pratonton', [JadualCetakController::class, 'pratonton'])->name('jadual.cetak.pratonton');
-        Route::get('/jadual/cetak/pdf', [JadualCetakController::class, 'pdf'])->name('jadual.cetak.pdf');
 
         // Tindakan pukal & peringatan e-mel
         Route::post('/jadual/{id}/reminder', [JadualPkaController::class, 'reminder'])->name('jadual.reminder');
@@ -106,7 +114,6 @@ Route::middleware(['auth', 'role:pegawai_keselamatan_aras'])
 
 
         // view laporan
-        Route::get('/laporan', [LaporanPkaController::class, 'index'])->name('laporan.index');
         Route::post('/laporan/bulk-delete', [LaporanPkaController::class, 'bulkDelete'])->name('laporan.bulk-delete');
         Route::patch('/laporan/{id}', [LaporanPkaController::class, 'update'])->name('laporan.update');
         Route::delete('/laporan/{id}', [LaporanPkaController::class, 'destroy'])->name('laporan.destroy');
@@ -221,6 +228,11 @@ Route::middleware(['auth', 'role:superadmin,admin'])
 });
 
 // Muat turun laporan (Demo SPB 9/12/2026 perkara 9): pematuhan jadual & laporan harian, ikut skop peranan
+// Admin/Superadmin: pilih jenis laporan dahulu (Laporan Penuh / Pematuhan Jadual)
+Route::middleware(['auth', 'role:superadmin,admin'])
+    ->get('/laporan-admin', [\App\Http\Controllers\LaporanMuatTurunController::class, 'jenis'])
+    ->name('laporan-admin.index');
+
 Route::middleware(['auth', 'role:superadmin,admin,pegawai_keselamatan_aras,penolong_pegawai_keselamatan_jabatan'])
     ->prefix('muat-turun-laporan')->name('muat-turun.')
     ->controller(\App\Http\Controllers\LaporanMuatTurunController::class)->group(function () {

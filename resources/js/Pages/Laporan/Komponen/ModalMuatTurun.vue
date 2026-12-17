@@ -7,6 +7,7 @@ const buka = defineModel({ type: Boolean, default: false })
 defineProps({
     bahagians: { type: Array, default: () => [] },
     lalai: { type: Object, required: true },
+    papar: { type: String, default: 'semua' }, // semua | pematuhan | harian
 })
 
 const tekan = (e) => { if (e.key === 'Escape') buka.value = false }
@@ -22,7 +23,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', tekan))
                 class="relative w-full max-w-5xl max-h-[90vh] overflow-y-auto rounded-2xl bg-[#F6F3FD] p-5 shadow-2xl">
                 <button type="button" @click="buka = false" aria-label="Tutup"
                     class="absolute right-4 top-4 w-8 h-8 rounded-full bg-white hover:bg-gray-100 text-gray-600">✕</button>
-                <PanelMuatTurun :bahagians="bahagians" :lalai="lalai" />
+                <PanelMuatTurun :bahagians="bahagians" :lalai="lalai" :papar="papar" />
             </div>
         </div>
     </Teleport>

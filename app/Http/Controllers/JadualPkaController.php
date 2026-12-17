@@ -112,7 +112,14 @@ class JadualPkaController extends Controller
             'tapis' => $tapis,
             'bahagians' => $bahagians,
             'pegawais' => $pegawais,
+            'bacaSahaja' => $this->bacaSahaja(),
         ]);
+    }
+
+    /** Admin/Superadmin hanya melihat senarai; mengubah jadual kekal tugas PKA */
+    private function bacaSahaja(): bool
+    {
+        return auth()->user()?->role !== 'pegawai_keselamatan_aras';
     }
 
     /** Masa (UTC dalam DB) -> "11/12/2026, 9:05 PM" waktu Kuala Lumpur, format 12 jam */

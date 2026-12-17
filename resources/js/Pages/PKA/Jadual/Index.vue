@@ -20,6 +20,7 @@ const props = defineProps({
     tapis: { type: Object, default: () => ({}) },
     bahagians: { type: Array, default: () => [] }, // [{ id, nama_bahagian }]
     pegawais: { type: Array, default: () => [] }, // [{ id, name, bahagian_ids }]
+    bacaSahaja: { type: Boolean, default: false }, // Admin/Superadmin: lihat semua aras, tiada ubah/padam/hantar
 })
 
 // ---------------- Penapis ----------------
@@ -190,7 +191,7 @@ const pilih = 'kawalan-elok'
                         </svg>
                         Export PDF
                     </a>
-                    <a href="/pka/jadual/pilihan"
+                    <a v-if="!bacaSahaja" href="/pka/jadual/pilihan"
                         class="butang-kilat">
                         <span class="text-lg">+</span> Tambah Jadual
                     </a>
@@ -218,7 +219,7 @@ const pilih = 'kawalan-elok'
                         </div>
                     </div>
 
-                    <div class="flex items-center gap-2">
+                    <div v-if="!bacaSahaja" class="flex items-center gap-2">
                         <form id="bulkEmailForm" action="/pka/jadual/bulk-email" method="POST">
                             <input type="hidden" name="_token" :value="csrfToken">
                             <button type="button" @click="submitBulkEmail"
@@ -279,7 +280,7 @@ const pilih = 'kawalan-elok'
                     <table class="w-full divide-y divide-gray-200">
                         <thead class="bg-white/40">
                             <tr>
-                                <th class="px-4 py-3 text-left">
+                                <th v-if="!bacaSahaja" class="px-4 py-3 text-left">
                                     <input v-model="selectAll" type="checkbox" aria-label="Pilih semua"
                                         class="rounded border-gray-300 text-purple-700 focus:ring-purple-500">
                                 </th>
@@ -307,7 +308,7 @@ const pilih = 'kawalan-elok'
                         <tbody class="bg-white divide-y divide-gray-200">
                             <tr v-for="jadual in jadualList" :key="jadual.id"
                                 class="hover:bg-white/50 transition align-top">
-                                <td class="px-4 py-4">
+                                <td v-if="!bacaSahaja" class="px-4 py-4">
                                     <input v-model="selectedIds" type="checkbox" :value="jadual.id"
                                         class="rounded border-gray-300 text-purple-700 focus:ring-purple-500">
                                 </td>
@@ -353,7 +354,7 @@ const pilih = 'kawalan-elok'
                                     <span v-if="jadual.selesai"
                                         class="inline-flex items-center px-2.5 py-1.5 rounded-lg bg-green-100 text-green-700 text-sm font-semibold whitespace-nowrap">
                                         Selesai</span>
-                                    <form v-else-if="jadual.email" :id="`reminder-form-${jadual.id}`"
+                                    <form v-else-if="jadual.email && !bacaSahaja" :id="`reminder-form-${jadual.id}`"
                                         :action="`/pka/jadual/${jadual.id}/reminder`" method="POST" class="inline">
                                         <input type="hidden" name="_token" :value="csrfToken">
                                         <button type="button" @click="sendReminder(jadual)"
@@ -361,6 +362,7 @@ const pilih = 'kawalan-elok'
                                             {{ jadual.emel_status === 'dihantar' ? 'Hantar semula' : 'Hantar' }}
                                         </button>
                                     </form>
+                                    <span v-else-if="bacaSahaja" class="text-sm text-gray-400">Belum selesai</span>
                                     <span v-else class="text-sm text-gray-400">Tiada Emel</span>
                                 </td>
 <!-- ikon tindakan -->
@@ -371,13 +373,13 @@ const pilih = 'kawalan-elok'
                                             :aria-label="`Lihat jadual ${jadual.pegawai?.name ?? 'pegawai'}`" title="Lihat borang jadual">
                                             <FontAwesomeIcon :icon="faEye" />
                                         </button>
-                                        <a :href="`/pka/jadual/${jadual.id}/edit`"
+                                        <a v-if="!bacaSahaja" :href="`/pka/jadual/${jadual.id}/edit`"
                                             class="inline-grid place-items-center w-8 h-8 rounded-full text-purple-800 hover:bg-purple-100"
                                             title="Edit">
                                             <FontAwesomeIcon :icon="faPenToSquare" />
 
                                         </a>
-                                        <form :id="`delete-form-${jadual.id}`" :action="`/pka/jadual/${jadual.id}`"
+                                        <form v-if="!bacaSahaja" :id="`delete-form-${jadual.id}`" :action="`/pka/jadual/${jadual.id}`"
                                             method="POST" class="inline">
                                             <input type="hidden" name="_token" :value="csrfToken">
                                             <input type="hidden" name="_method" value="DELETE">
@@ -393,7 +395,7 @@ const pilih = 'kawalan-elok'
                             </tr>
 
                             <tr v-if="jadualList.length === 0">
-                                <td colspan="7" class="px-6 py-12 text-center text-gray-500">
+                                <td :colspan="bacaSahaja ? 6 : 7" class="px-6 py-12 text-center text-gray-500">
                                     Tiada rekod jadual ditemui<span v-if="adaTapisan"> untuk penapis ini</span>.
                                 </td>
                             </tr>

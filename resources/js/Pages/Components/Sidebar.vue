@@ -263,8 +263,13 @@ const urls = {
                       <!-- PKA & Admin: profil dalam Tetapan -->
                 <!-- Demo SPB 9/12/2026 perkara 9: Admin/Superadmin tiada halaman laporan lain, jadi menu Laporan = muat turun.
                      PKA & PPKJ: section muat turun berada dalam halaman Laporan masing-masing. -->
-                <SidebarLink v-if="['superadmin', 'admin'].includes(role)"
-                    :href="urls.muatTurun" :active="isPath(urls.muatTurun)" label="Laporan" short-label="Laporan" :open="open">
+                <SidebarLink :href="urls.pkaJadual" :active="isPath('/pka/jadual')" label="Jadual" short-label="Jadual" :open="open">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-6">
+                        <path fill-rule="evenodd" d="M6.75 2.25A.75.75 0 0 1 7.5 3v1.5h9V3A.75.75 0 0 1 18 3v1.5h.75a3 3 0 0 1 3 3v11.25a3 3 0 0 1-3 3H5.25a3 3 0 0 1-3-3V7.5a3 3 0 0 1 3-3H6V3a.75.75 0 0 1 .75-.75Zm13.5 9a1.5 1.5 0 0 0-1.5-1.5H5.25a1.5 1.5 0 0 0-1.5 1.5v7.5a1.5 1.5 0 0 0 1.5 1.5h13.5a1.5 1.5 0 0 0 1.5-1.5v-7.5Z" clip-rule="evenodd" />
+                    </svg>
+                </SidebarLink>
+
+                <SidebarLink href="/laporan-admin" :active="isPath('/laporan-admin') || isPath('/pka/laporan') || isPath('/muat-turun-laporan')" label="Laporan" short-label="Laporan" :open="open">
                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" class="size-6">
   <path d="M5.625 1.5c-1.036 0-1.875.84-1.875 1.875v17.25c0 1.035.84 1.875 1.875 1.875h12.75c1.035 0 1.875-.84 1.875-1.875V12.75A3.75 3.75 0 0 0 16.5 9h-1.875a1.875 1.875 0 0 1-1.875-1.875V5.25A3.75 3.75 0 0 0 9 1.5H5.625Z" />
   <path d="M12.971 1.816A5.23 5.23 0 0 1 14.25 5.25v1.875c0 .207.168.375.375.375H16.5a5.23 5.23 0 0 1 3.434 1.279 9.768 9.768 0 0 0-6.963-6.963Z" />

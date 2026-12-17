@@ -12,6 +12,7 @@ import { computed, reactive } from 'vue'
 const props = defineProps({
     bahagians: { type: Array, default: () => [] },
     lalai: { type: Object, required: true },
+    papar: { type: String, default: 'semua' }, // semua | pematuhan | harian
 })
 
 const pematuhan = reactive({ bahagian_id: '', dari: props.lalai.dari, hingga: props.lalai.hingga, format: 'pdf' })
@@ -60,9 +61,9 @@ const input = 'kawalan-elok mt-1.5 tabular-nums'
         <h2 id="tajuk-muat-turun" class="mb-3 flex items-center gap-2 text-base font-bold uppercase text-gray-800 dark:text-gray-100">
             <span class="h-6 w-2 rounded-full bg-purple-600"></span>Muat turun laporan</h2>
 
-        <div class="grid gap-6 lg:grid-cols-2">
+        <div :class="['grid gap-6', papar === 'semua' && 'lg:grid-cols-2', papar !== 'semua' && 'max-w-2xl']">
             <!-- (a) Pematuhan jadual -->
-            <section class="kad-kaca kad-masuk flex flex-col p-6" style="--tunda: 0ms">
+            <section v-if="papar !== 'harian'" class="kad-kaca kad-masuk flex flex-col p-6" style="--tunda: 0ms">
                 <h3 class="text-base font-bold text-gray-800 dark:text-gray-100">Laporan pematuhan jadual</h3>
                 <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Setiap hari bertugas dalam tempoh dipilih: dihantar atau tidak, tepat masa (sebelum 9.00 pagi hari bekerja berikutnya) atau lewat, dan bilangan isu.</p>
 
@@ -126,7 +127,7 @@ const input = 'kawalan-elok mt-1.5 tabular-nums'
             </section>
 
             <!-- (b) Laporan harian -->
-            <section class="kad-kaca kad-masuk flex flex-col p-6" style="--tunda: 70ms">
+            <section v-if="papar !== 'pematuhan'" class="kad-kaca kad-masuk flex flex-col p-6" style="--tunda: 70ms">
                 <h3 class="text-base font-bold text-gray-800 dark:text-gray-100">Laporan harian (LPB)</h3>
                 <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Semua Laporan Pegawai Bertugas yang dihantar pada tarikh dipilih, dalam format Lampiran C (satu halaman bagi setiap laporan).</p>
 
@@ -176,9 +177,7 @@ const input = 'kawalan-elok mt-1.5 tabular-nums'
 @keyframes kad-masuk { from { opacity: 0; transform: translateY(10px); } }
 
 /* Cip bahagian / pratetap: sasaran sentuh 40px, tekan mengecil */
-.baris-cip { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none;
-    mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent); }
-.baris-cip::-webkit-scrollbar { display: none; }
+.baris-cip { display: flex; flex-wrap: wrap; gap: 8px; }
 .cip { flex: none; height: 40px; padding: 0 16px; border-radius: 999px; font-size: 14px; font-weight: 500;
     transition: background-color .18s, color .18s, box-shadow .18s, transform .12s ease-out; }
 .cip:active { transform: scale(.96); }

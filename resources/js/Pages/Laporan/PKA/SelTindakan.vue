@@ -4,7 +4,7 @@
  * dalam_proses / menunggu_pka -> butang Hantar ke PPKJ
  * dihantar_ppkj / dihantar   -> Menunggu PPKJ
  * disahkan                    -> ulasan PPKJ + pilih tindakan PKA + Sahkan
- * menunggu_tindakan_user / ditolak -> Belum bertindak
+ * menunggu_tindakan_user / ditolak -> sama seperti disahkan (PKA masih bertindak; boleh tandakan Selesai)
  * selesai                     -> Selesai + tindakan PKA
  */
 import { computed } from 'vue'
@@ -56,11 +56,12 @@ const ayat = (teks) => (teks ? teks.charAt(0).toUpperCase() + teks.slice(1).toLo
             ringkas="Pengesahan" :butiran="[{ label: 'Status', nilai: 'Dihantar kepada PPKJ untuk pengesahan' }, { label: 'Seterusnya', nilai: 'PPKJ semak dan beri ulasan' }]" />
 
         <!-- Disahkan PPKJ: PKA pilih tindakan -->
-        <form v-else-if="ada('disahkan')" class="space-y-2.5 text-left" @submit.prevent="sahkan">
+        <form v-else-if="ada('disahkan', 'menunggu_tindakan_user', 'ditolak')" class="space-y-2.5 text-left" @submit.prevent="sahkan">
             <div v-if="laporan.ulasan_ppkj" class="ulasan">
                 <p class="text-[11px] font-semibold text-[#6B6675]">Ulasan PPKJ</p>
                 <p class="mt-0.5 text-[13px] leading-snug text-[#1C1A22]">{{ laporan.ulasan_ppkj }}</p>
             </div>
+            <p v-if="ada('menunggu_tindakan_user', 'ditolak')" class="text-[12px] font-semibold text-[#9A3A08]">Belum selesai (dalam tindakan PKA)</p>
             <div>
                 <p :id="`tindakan-${laporan.id}`" class="mb-1 text-[11px] font-semibold text-[#6B6675]">Tindakan PKA</p>
                 <div class="segmen" role="radiogroup" :aria-labelledby="`tindakan-${laporan.id}`">
@@ -77,10 +78,6 @@ const ayat = (teks) => (teks ? teks.charAt(0).toUpperCase() + teks.slice(1).toLo
             <p v-if="borang.errors.status_tindakan_pka" class="text-[12px] text-[#B42318]">{{
                 borang.errors.status_tindakan_pka }}</p>
         </form>
-
-        <!-- Dikembalikan kepada pegawai -->
-        <StatusTindakan v-else-if="ada('menunggu_tindakan_user', 'ditolak')" jenis="oren" tajuk="Belum bertindak"
-            ringkas="Pegawai" :butiran="[{ label: 'Status', nilai: 'Dikembalikan kepada pegawai bertugas' }, { label: 'Seterusnya', nilai: 'Pegawai kemas kini laporan dan hantar semula' }]" />
 
         <!-- Selesai -->
         <StatusTindakan v-else-if="ada('selesai')" jenis="hijau" tajuk="Selesai"

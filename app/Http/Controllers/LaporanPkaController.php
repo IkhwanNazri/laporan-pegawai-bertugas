@@ -48,28 +48,13 @@ class LaporanPkaController extends Controller
     {
         $tab = array_key_exists($request->query('tab'), self::TAB) ? $request->query('tab') : 'semua';
         $cari = trim((string) $request->query('cari', ''));
-       $bulan = (string) $request->query('bulan', '');
-$bulan = preg_match('/^\d{4}-\d{2}(-\d{2})?$/', $bulan) ? $bulan : ''; // terima YYYY-MM atau YYYY-MM-DD sahaja
+        $bulan = $this->tarikhBulan($request->query('bulan'));
         $bahagian = (string) $request->query('bahagian', '');
+        $dari = $this->tarikhSah($request->query('dari'));
+        $hingga = $this->tarikhSah($request->query('hingga'));
         $susun = array_key_exists($request->query('susun'), self::SUSUNAN) ? $request->query('susun') : 'tarikh_desc';
 
-        $asas = fn () => LaporanBertugas::skopPka()->dihantar() // draf pegawai tidak dilihat PKA
-            ->when($cari !== '', fn ($q) => $q->where(fn ($w) => $w
-                ->where('kod_laporan', 'like', "%{$cari}%")
-                ->orWhere('ulasan', 'like', "%{$cari}%")
-                ->orWhereHas('jadual.pegawai', fn ($p) => $p->where('name', 'like', "%{$cari}%"))
-                ->orWhereHas('jadual.bahagian', fn ($b) => $b->where('kod_bahagian', 'like', "%{$cari}%"))))
-              // Tapis ikut tarikh laporan (mingguan: satu laporan bagi setiap hari bekerja)
-              ->when($bulan, function ($q) use ($bulan) {
-                if (strlen($bulan) === 10) {              // 2026-12-09 → satu hari
-                    $q->whereDate('tarikh_laporan', $bulan);
-                    return;
-                }
-                [$tahun, $bln] = explode('-', $bulan);    // 2026-12 → sebulan
-                $q->whereYear('tarikh_laporan', (int) $tahun)->whereMonth('tarikh_laporan', (int) $bln);
-            })
-            ->when($bahagian, fn ($q) => $q->whereHas('jadual', fn ($j) => $j->where('bahagian_id', $bahagian)));
-
+        $asas = fn () => $this->pertanyaanTapis($request);
 
         $laporans = $asas()->with(['jadual.bahagian', 'jadual.pegawai', 'penghantar:id,name'])
             ->when(self::TAB[$tab], fn ($q, $status) => $q->whereIn('status_pengesahan', $status))
@@ -100,9 +85,84 @@ $bulan = preg_match('/^\d{4}-\d{2}(-\d{2})?$/', $bulan) ? $bulan : ''; // terima
             'laporans' => $laporans,
              'bahagians' => $bahagians,
             'kiraan' => $kiraan,
-            'tapis' => ['tab' => $tab, 'cari' => $cari, 'bulan' => $bulan, 'bahagian' => $bahagian, 'susun' => $susun],
+            'tapis' => ['tab' => $tab, 'cari' => $cari, 'bulan' => $bulan, 'bahagian' => $bahagian, 'dari' => $dari, 'hingga' => $hingga, 'susun' => $susun],
             'muatTurun' => LaporanMuatTurunController::pilihan(),
+            'bacaSahaja' => auth()->user()?->role !== 'pegawai_keselamatan_aras', // Admin/Superadmin: lihat sahaja
         ]);
+    }
+
+    private function tarikhSah($nilai): string
+    {
+        $nilai = (string) $nilai;
+
+        return preg_match('/^\d{4}-\d{2}-\d{2}$/', $nilai) && strtotime($nilai) !== false ? $nilai : '';
+    }
+
+    private function tarikhBulan($nilai): string
+    {
+        $nilai = (string) $nilai;
+
+        return preg_match('/^\d{4}-\d{2}(-\d{2})?$/', $nilai) ? $nilai : ''; // YYYY-MM atau YYYY-MM-DD sahaja
+    }
+
+    /** Pertanyaan laporan dengan skop peranan + penapis (tab dikecualikan; guna oleh senarai, kiraan dan eksport) */
+    private function pertanyaanTapis(Request $request)
+    {
+        $cari = trim((string) $request->query('cari', ''));
+        $bulan = $this->tarikhBulan($request->query('bulan'));
+        $bahagian = (string) $request->query('bahagian', '');
+        $dari = $this->tarikhSah($request->query('dari'));
+        $hingga = $this->tarikhSah($request->query('hingga'));
+
+        return LaporanBertugas::skopPka()->dihantar() // draf pegawai tidak dilihat PKA
+            ->when($cari !== '', fn ($q) => $q->where(fn ($w) => $w
+                ->where('kod_laporan', 'like', "%{$cari}%")
+                ->orWhere('ulasan', 'like', "%{$cari}%")
+                ->orWhereHas('jadual.pegawai', fn ($p) => $p->where('name', 'like', "%{$cari}%"))
+                ->orWhereHas('jadual.bahagian', fn ($b) => $b->where('kod_bahagian', 'like', "%{$cari}%"))))
+            ->when($bulan, function ($q) use ($bulan) {
+                if (strlen($bulan) === 10) {              // 2026-12-09 → satu hari
+                    $q->whereDate('tarikh_laporan', $bulan);
+                    return;
+                }
+                [$tahun, $bln] = explode('-', $bulan);    // 2026-12 → sebulan
+                $q->whereYear('tarikh_laporan', (int) $tahun)->whereMonth('tarikh_laporan', (int) $bln);
+            })
+            ->when($dari, fn ($q) => $q->whereDate('tarikh_laporan', '>=', $dari))
+            ->when($hingga, fn ($q) => $q->whereDate('tarikh_laporan', '<=', $hingga))
+            ->when($bahagian, fn ($q) => $q->whereHas('jadual', fn ($j) => $j->where('bahagian_id', $bahagian)));
+    }
+
+    /** Eksport senarai (ikut penapis semasa) ke CSV yang dibuka dalam Excel */
+    public function eksport(Request $request)
+    {
+        $tab = array_key_exists($request->query('tab'), self::TAB) ? $request->query('tab') : 'semua';
+        $baris = $this->pertanyaanTapis($request)
+            ->with(['jadual.bahagian', 'jadual.pegawai'])
+            ->when(self::TAB[$tab], fn ($q, $status) => $q->whereIn('status_pengesahan', $status))
+            ->orderBy('tarikh_laporan', 'desc')->get();
+
+        $nama = 'Laporan-Penuh-' . now()->format('Ymd-His') . '.csv';
+
+        return response()->streamDownload(function () use ($baris) {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF"); // BOM supaya Excel baca UTF-8
+            fputcsv($out, ['Kod Laporan', 'Tarikh Tugas', 'Pegawai', 'Bahagian', 'Aras', 'Status', 'Isu (X)', 'Tindakan PKA', 'Ulasan PPKJ']);
+            foreach ($baris as $l) {
+                fputcsv($out, [
+                    $l->kod_laporan,
+                    $l->tarikh_laporan ? \Carbon\Carbon::parse($l->tarikh_laporan)->format('d/m/Y') : '',
+                    $l->jadual?->pegawai?->name,
+                    $l->jadual?->bahagian?->nama_bahagian,
+                    $l->jadual?->aras,
+                    $l->status_pengesahan,
+                    collect($l->isu())->map(fn ($i) => $i['perkara'] . ($i['catatan'] ? " ({$i['catatan']})" : ''))->implode('; '),
+                    $l->status_tindakan_pka,
+                    $l->ulasan_ppkj,
+                ]);
+            }
+            fclose($out);
+        }, $nama, ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     /** PKA betulkan butiran laporan (ulasan, catatan, pegawai terakhir) */
@@ -282,16 +342,16 @@ $bulan = preg_match('/^\d{4}-\d{2}(-\d{2})?$/', $bulan) ? $bulan : ''; // terima
     $selesai = $statusPengesahan === 'selesai';
     UserInboxNotification::kepadaPemilikLaporan(
         $laporan,
-        $selesai ? 'Laporan Selesai' : 'Tindakan Diperlukan',
+        $selesai ? 'Laporan Selesai' : 'Laporan Dalam Tindakan PKA',
         $selesai
             ? "Laporan {$laporan->kod_laporan} telah selesai sepenuhnya. Terima kasih."
-            : "PKA memerlukan tindakan anda bagi laporan {$laporan->kod_laporan}. Sila kemas kini dan hantar semula.",
+            : "PKA sedang menindak isu dalam laporan {$laporan->kod_laporan}. Tiada tindakan diperlukan daripada anda.",
         $selesai ? 'selesai' : 'tindakan',
     );
 
     $mesej = $selesai
              ? 'Laporan disahkan dan telah selesai sepenuhnya.'
-             : 'Status dikemaskini. Menunggu tindakan dan hantaran semula daripada Pegawai Bertugas.';
+             : 'Status dikemaskini: isu masih dalam tindakan PKA. Tandakan Selesai bila siap.';
 
     return redirect()->back()->with('success', $mesej);
 }

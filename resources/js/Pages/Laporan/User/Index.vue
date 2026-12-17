@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import { Link, useForm, usePage } from '@inertiajs/vue3'
+import { Link, usePage } from '@inertiajs/vue3'
 import AppLayout from '../../../Layouts/AppLayout.vue'
 import Pagination from '../../Components/Pagination.vue'
 import LaporanMobile from './LaporanMobile.vue'
@@ -15,12 +15,6 @@ defineProps({
 // Pegawai Bertugas di telefon dapat senarai laporan versi mobile
 const isMobile = useIsMobile()
 const paparanMobile = computed(() => usePage().props.auth?.user?.role === 'pegawai_bertugas' && isMobile.value)
-
-const forms = {}
-const ulasanForm = (laporan) => (forms[laporan.id] ??= useForm({ ulasan: laporan.ulasan ?? '' }))
-
-const hantarSemula = (laporan) =>
-    ulasanForm(laporan).patch(`/user/laporan/${laporan.id}/update-ulasan`, { preserveScroll: true })
 
 const badge = {
     pka: 'text-yellow-800 bg-yellow-100 border-yellow-200',
@@ -88,17 +82,10 @@ const badge = {
                                     ✓ Selesai
                                 </span>
 
-                                <form v-else-if="l.status_pengesahan === 'menunggu_tindakan_user'" @submit.prevent="hantarSemula(l)"
-                                    class="flex flex-col gap-2 p-2 bg-amber-50 border border-amber-200 rounded-xl text-left">
-                                    <label class="text-[11px] font-bold text-amber-900">Kemaskini Ulasan / Tindakan Lanjut:</label>
-                                    <textarea v-model="ulasanForm(l).ulasan" rows="2" required
-                                        class="w-full text-xs p-2 border-amber-300 rounded-lg focus:ring-amber-500 focus:border-amber-500"
-                                        placeholder="Taip ulasan/tindakan terkini di sini..." />
-                                    <button type="submit" :disabled="ulasanForm(l).processing"
-                                        class="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-lg disabled:opacity-50">
-                                        Hantar Semula
-                                    </button>
-                                </form>
+                                <span v-else-if="['menunggu_tindakan_user', 'ditolak'].includes(l.status_pengesahan)"
+                                    class="inline-flex px-3 py-1 text-xs font-medium text-indigo-800 bg-indigo-100 border border-indigo-200 rounded-full">
+                                    Dalam Tindakan PKA
+                                </span>
                             </td>
                         </tr>
 

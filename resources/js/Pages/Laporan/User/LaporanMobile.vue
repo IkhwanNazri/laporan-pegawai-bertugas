@@ -1,12 +1,12 @@
 <script setup>
 /**
  * Senarai laporan Pegawai Bertugas (mobile).
- * - Tapis ikut status: Semua / Dalam semakan / Perlu tindakan / Selesai
- * - Butiran dalam BottomSheet; laporan yang dipulangkan boleh dikemas kini & dihantar semula
+ * - Tapis ikut status: Semua / Draf / Dalam semakan / Selesai
+ * - Butiran dalam BottomSheet (baca sahaja). Pegawai Bertugas hanya mengisi & menghantar laporan;
+ *   tindakan ke atas isu dibuat oleh PKA selepas PPKJ mengesahkan.
  * Data: prop `senarai` dari LaporanUserController@index.
  */
 import { computed, ref } from 'vue'
-import { useForm } from '@inertiajs/vue3'
 import BottomSheet from '../../Components/BottomSheet.vue'
 import HiasanBawah from '../../Components/HiasanBawah.vue'
 import MobileBottomNav from '../../Components/MobileBottomNav.vue'
@@ -27,8 +27,8 @@ const masaHantar = (l) => l.dihantar_pada
 
 // ---------------- Status ----------------
 const KUMPULAN = {
-    semakan: ['dalam_proses', 'menunggu_pka', 'dihantar_ppkj', 'dihantar', 'disahkan'],
-    tindakan: ['menunggu_tindakan_user', 'draf'],
+    semakan: ['dalam_proses', 'menunggu_pka', 'dihantar_ppkj', 'dihantar', 'disahkan', 'menunggu_tindakan_user', 'ditolak'],
+    tindakan: ['draf'],
     selesai: ['selesai'],
 }
 const STATUS = {
@@ -38,7 +38,8 @@ const STATUS = {
     dihantar_ppkj: { label: 'Dalam semakan PPKJ', kelas: 'bg-blue-100 text-blue-700', langkah: 2 },
     dihantar: { label: 'Dalam semakan PPKJ', kelas: 'bg-blue-100 text-blue-700', langkah: 2 },
     disahkan: { label: 'Tindakan PKA', kelas: 'bg-indigo-100 text-indigo-700', langkah: 2 },
-    menunggu_tindakan_user: { label: 'Perlu tindakan anda', kelas: 'bg-red-100 text-red-700', langkah: 1 },
+    menunggu_tindakan_user: { label: 'Dalam tindakan PKA', kelas: 'bg-indigo-100 text-indigo-700', langkah: 2 },
+    ditolak: { label: 'Dalam tindakan PKA', kelas: 'bg-indigo-100 text-indigo-700', langkah: 2 },
     selesai: { label: 'Selesai', kelas: 'bg-emerald-100 text-emerald-700', langkah: 3 },
 }
 const status = (l) => STATUS[l.status] ?? { label: 'Dihantar', kelas: 'bg-blue-100 text-blue-700', langkah: 1 }
@@ -49,29 +50,19 @@ const tapis = ref('semua')
 const bilangan = (k) => props.senarai.filter(l => KUMPULAN[k].includes(l.status)).length
 const pilihanTapis = computed(() => [
     { k: 'semua', l: 'Semua', n: props.senarai.length },
-    { k: 'tindakan', l: 'Tindakan', n: bilangan('tindakan') },
+    { k: 'tindakan', l: 'Draf', n: bilangan('tindakan') },
     { k: 'semakan', l: 'Semakan', n: bilangan('semakan') },
     { k: 'selesai', l: 'Selesai', n: bilangan('selesai') },
 ])
 const senaraiTapis = computed(() => tapis.value === 'semua'
     ? props.senarai
     : props.senarai.filter(l => KUMPULAN[tapis.value].includes(l.status)))
-const perluTindakan = computed(() => bilangan('tindakan'))
 const tajukKosong = computed(() => tapis.value === 'semua' ? 'Belum ada laporan' : 'Tiada laporan dalam kategori ini')
 const lokasi = (l) => [`Aras ${l.aras}`, l.kod_bahagian].filter(Boolean).join(' · ')
 
-// ---------------- Butiran & hantar semula ----------------
+// ---------------- Butiran (baca sahaja) ----------------
 const dipilih = ref(null)
-const borang = useForm({ ulasan: '' })
-const buka = (l) => {
-    dipilih.value = l
-    borang.ulasan = l.ulasan ?? ''
-    borang.clearErrors()
-}
-const hantarSemula = () => borang.patch(`/user/laporan/${dipilih.value.id}/update-ulasan`, {
-    preserveScroll: true,
-    onSuccess: () => { dipilih.value = null },
-})
+const buka = (l) => { dipilih.value = l }
 </script>
 
 <template>
@@ -94,20 +85,6 @@ const hantarSemula = () => borang.patch(`/user/laporan/${dipilih.value.id}/updat
             <h1 class="relative text-[44px] font-semibold leading-none tracking-[-0.04em]">Laporan saya</h1>
             <p class="relative mt-2 text-[13px] text-[#5a6a85]">Status semakan laporan bertugas anda</p>
         </div>
-
-        <!-- AMARAN: ada laporan dipulangkan -->
-        <button v-if="perluTindakan" type="button" @click="tapis = 'tindakan'"
-            class="mt-5 flex w-full items-center gap-3 rounded-2xl bg-red-50 p-3 text-left ring-1 ring-red-200 active:scale-[0.99] transition">
-            <span class="grid size-10 shrink-0 place-items-center rounded-full bg-red-100 text-red-600">
-                <font-awesome-icon icon="triangle-exclamation" />
-            </span>
-            <span class="min-w-0 flex-1">
-                <span class="block text-[14px] font-semibold text-red-800">{{ perluTindakan }} laporan perlu tindakan
-                    anda</span>
-                <span class="block text-[12px] text-red-700">Kemas kini ulasan dan hantar semula</span>
-            </span>
-            <font-awesome-icon icon="chevron-right" class="text-[12px] text-red-300" />
-        </button>
 
         <!-- ISI LAPORAN BARU -->
         <a href="/user/laporan/mobile"
@@ -241,23 +218,7 @@ const hantarSemula = () => borang.patch(`/user/laporan/${dipilih.value.id}/updat
                     <p class="mt-1 whitespace-pre-line text-[14px] text-amber-950">{{ dipilih.ulasan_ppkj }}</p>
                 </div>
 
-                <!-- Dipulangkan: kemas kini ulasan -->
-                <form v-if="dipilih.status === 'menunggu_tindakan_user'" @submit.prevent="hantarSemula"
-                    class="space-y-2">
-                    <label for="ulasan-semula" class="block text-[13px] font-semibold">Kemas kini ulasan / tindakan
-                        lanjut</label>
-                    <textarea id="ulasan-semula" v-model="borang.ulasan" rows="4" required
-                        class="w-full rounded-2xl border-[#d6e0ee] bg-white p-3 text-[14px] focus:border-blue-500 focus:ring-blue-500"
-                        placeholder="Taip ulasan atau tindakan terkini..."></textarea>
-                    <p v-if="borang.errors.ulasan" class="text-[12px] text-red-600">{{ borang.errors.ulasan }}</p>
-                    <button type="submit" :disabled="borang.processing"
-                        class="flex w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-blue-600 to-violet-800 py-3 text-[14px] font-semibold text-white active:scale-[0.99] disabled:opacity-60">
-                        {{ borang.processing ? 'Menghantar…' : 'Hantar semula' }}
-                        <font-awesome-icon v-if="!borang.processing" icon="arrow-right" />
-                    </button>
-                </form>
-
-                <div v-else class="rounded-2xl bg-[#f3f6fb] p-3">
+                <div class="rounded-2xl bg-[#f3f6fb] p-3">
                     <p class="text-[11px] font-bold uppercase tracking-wide text-[#5a6a85]">Ulasan anda</p>
                     <p class="mt-1 whitespace-pre-line text-[14px]">{{ dipilih.ulasan || 'Tiada ulasan' }}</p>
                 </div>
