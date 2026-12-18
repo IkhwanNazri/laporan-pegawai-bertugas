@@ -23,24 +23,23 @@ class MaklumanLaporan
             return 0;
         }
 
-        $bil = 0;
-        foreach (User::where('role', 'pegawai_keselamatan_aras')->where('aras', $aras)->get() as $pka) {
-            try {
-                $pka->notify(new PkaSystemNotification(
-                    $tajuk,
-                    $mesej,
-                    route('pka.laporan.index'),
-                    $laporan->kod_laporan ?? '-',
-                    $oleh ?? (auth()->user()?->name ?? 'Sistem'),
-                    $kategori,
-                ));
-                $bil++;
-            } catch (\Throwable $e) {
-                // Peti masuk (database) sudah disimpan; e-mel gagal tidak menghalang tindakan
-                report($e);
-            }
-        }
+        $penerima = User::where('role', 'pegawai_keselamatan_aras')->where('aras', $aras)->get();
+        $url = route('pka.laporan.index');
+        $kod = $laporan->kod_laporan ?? '-';
+        $oleh ??= auth()->user()?->name ?? 'Sistem';
 
-        return $bil;
+        // E-mel SMTP perlahan: hantar selepas respons dipulangkan kepada pengguna (defer), bukan semasa submit
+        defer(function () use ($penerima, $tajuk, $mesej, $url, $kod, $oleh, $kategori) {
+            foreach ($penerima as $pka) {
+                try {
+                    $pka->notify(new PkaSystemNotification($tajuk, $mesej, $url, $kod, $oleh, $kategori));
+                } catch (\Throwable $e) {
+                    // Peti masuk (database) sudah disimpan; e-mel gagal tidak menghalang tindakan
+                    report($e);
+                }
+            }
+        });
+
+        return $penerima->count();
     }
 }

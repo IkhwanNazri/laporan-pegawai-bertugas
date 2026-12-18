@@ -28,7 +28,7 @@ defineProps({
                 <p class="mt-2 text-[18px] font-semibold leading-snug">{{ peringatan.tajuk }}</p>
                 <p class="mt-1 text-[13px] text-white/70">{{ peringatan.teks }}</p>
                 <Link v-if="peringatan.href" :href="peringatan.href"
-                    class="mt-4 inline-flex items-center gap-2 h-10 px-5 rounded-full bg-white dark:bg-[#1A1826] text-[13px] font-semibold text-[#2B1A5C] hover:bg-[#EDE7FB]">
+                    class="mt-4 inline-flex items-center gap-2 h-10 px-5 rounded-full bg-white dark:bg-[#1A1826] text-[13px] font-semibold text-[#2B1A5C] hover:bg-[#EDE7FB] dark:text-white">
                     Pergi sekarang
                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"
                         aria-hidden="true">

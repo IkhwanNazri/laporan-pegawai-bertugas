@@ -46,8 +46,8 @@ const pecahNama = (nama) => {
 <template>
     <div>
         <div class="mb-1 flex items-center justify-between gap-3">
-            <p id="label-pegawai" class="text-xs font-semibold text-gray-500">
-                Pegawai <span class="font-normal text-gray-400">({{ pegawais.length }})</span>
+            <p id="label-pegawai" class="text-xs font-semibold text-gray-500 dark:text-white">
+                Pegawai <span class="font-normal text-gray-400 dark:text-white ">({{ pegawais.length }})</span>
             </p>
             <button v-if="dipilih" type="button" @click="kosongkan"
                 class="text-[11px] font-semibold text-purple-700 hover:underline">Semua pegawai</button>

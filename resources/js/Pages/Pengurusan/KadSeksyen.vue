@@ -6,6 +6,7 @@ import { Link } from '@inertiajs/vue3'
  * Ilustrasi diletak dalam slot `pratonton`.
  */
 defineProps({
+    cahaya: { type: Boolean, default: false }, // spotlight ikut tetikus (gaya Vue Bits SpotlightCard)
     warna: { type: String, default: 'ungu' }, // ungu | oren
     label: { type: String, required: true },
     tajuk: { type: String, required: true },
@@ -14,10 +15,19 @@ defineProps({
     href: { type: String, required: true },
     tunda: { type: String, default: '0ms' },
 })
+
+// Letak pusat cahaya di tetikus (pemboleh ubah CSS sahaja, tiada render semula)
+const gerakCahaya = (e) => {
+    const k = e.currentTarget.getBoundingClientRect()
+    e.currentTarget.style.setProperty('--sx', `${e.clientX - k.left}px`)
+    e.currentTarget.style.setProperty('--sy', `${e.clientY - k.top}px`)
+}
 </script>
 
 <template>
-    <Link :href="href" :class="['kad masuk', `kad-${warna}`]" :style="{ '--tunda': tunda }">
+    <Link :href="href" :class="['kad masuk', `kad-${warna}`, { 'ada-cahaya': cahaya }]" :style="{ '--tunda': tunda }"
+        @pointermove="cahaya && gerakCahaya($event)">
+        <span v-if="cahaya" class="cahaya" aria-hidden="true"></span>
         <div :class="['pentas', `pentas-${warna}`]">
             <span :class="['helai-belakang helai-1', warna === 'ungu' ? 'bg-[#C4B5FD]' : 'bg-[#FDBA74]']"></span>
             <span :class="['helai-belakang helai-2', warna === 'ungu' ? 'bg-[#DDD6FE]' : 'bg-[#FED7AA]']"></span>
@@ -57,6 +67,23 @@ defineProps({
 .kad:hover { box-shadow: inset 0 0 0 1px #fff, 0 24px 44px -26px rgba(60, 35, 130, .5); }
 .kad:active { transform: scale(.98); transition-duration: 90ms; }
 .kad:focus-visible { outline: 2px solid var(--aksen); outline-offset: 3px; }
+
+/* Spotlight: lapisan cahaya mengikut tetikus, hanya bila prop `cahaya` */
+.ada-cahaya { position: relative; --sx: 50%; --sy: 30%; }
+.kad-ungu { --cahaya: rgba(122, 63, 209, .16); }
+.kad-oren { --cahaya: rgba(234, 88, 12, .16); }
+.cahaya {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 260ms ease;
+    background: radial-gradient(circle 240px at var(--sx) var(--sy), var(--cahaya), transparent 70%);
+}
+.ada-cahaya:hover .cahaya { opacity: 1; }
+@media (hover: none) { .cahaya { display: none; } }
 
 .pentas {
     position: relative;
@@ -130,6 +157,7 @@ defineProps({
 
 @media (prefers-reduced-motion: reduce) {
     .masuk { animation: none; }
+    .cahaya { transition: none; }
     .helai-depan, .helai-belakang, .anak-panah { transition: none; }
     .kad:hover .helai-depan { transform: none; }
     .kad:hover .helai-1 { transform: translateY(10px) scale(.94); }

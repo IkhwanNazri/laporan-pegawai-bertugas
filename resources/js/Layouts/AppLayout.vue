@@ -6,12 +6,17 @@ import Header from '../Pages/Components/Header.vue'
 import MobileBottomNav from '../Pages/Components/MobileBottomNav.vue'
 import HiasanBawah from '../Pages/Components/HiasanBawah.vue'
 import ButangPintasJadual from '../Pages/Components/ButangPintasJadual.vue'
+import Lightfall from '../Pages/Components/VueBits/Lightfall.vue'
+import { useTema } from '../composables/useTema.js'
 
 defineProps({
     title: { type: String, default: '' },
 })
 
 const page = usePage()
+const { gelap } = useTema()
+// Latar Lightfall (Vue Bits) hanya dalam mod gelap; dihentikan jika pengguna mahu kurang gerakan
+const kurangGerak = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 const user = computed(() => page.props.auth?.user)
 const flash = computed(() => page.props.flash ?? {})
 
@@ -64,7 +69,11 @@ const adaPintasJadual = computed(() => user.value?.role === 'pegawai_keselamatan
         <!-- Latar seluruh halaman (satu lapisan di belakang sidebar & kandungan):
              bulatan warna (dikaburkan sekali sahaja) -> tabir putih -> corak bintik -->
         <div class="pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden="true">
-            <div class="absolute inset-0 dark:opacity-30">
+            <!-- Mod gelap: Lightfall (Vue Bits). Dipasang hanya bila gelap supaya WebGL tidak jalan di mod cerah -->
+            <Lightfall v-if="gelap" class="absolute inset-0" background-color="#0F0E17"
+                :colors="['#A78BFA', '#7C4DFF', '#22D3EE']" :dpr="1" :mouse-interaction="false"
+                :hold-to-warp="false" :paused="kurangGerak" />
+            <div class="absolute inset-0 dark:hidden">
                 <span
                     class="absolute -left-32 -top-24 w-[520px] h-[520px] rounded-full bg-[radial-gradient(circle,#A855F7_0%,rgba(168,85,247,.7)_35%,rgba(168,85,247,0)_70%)]"></span>
                 <span
@@ -80,9 +89,9 @@ const adaPintasJadual = computed(() => user.value?.role === 'pegawai_keselamatan
                 <span
                     class="absolute right-[6%] -top-32 w-[380px] h-[380px] rounded-full bg-[radial-gradient(circle,#2DD4BF_0%,rgba(45,212,191,.45)_35%,rgba(45,212,191,0)_70%)]"></span>
             </div>
-            <div class="absolute inset-0 bg-white/45 dark:bg-[#0F0E17]/95"></div>
+            <div class="absolute inset-0 bg-white/45 dark:hidden"></div>
             <div
-                class="absolute inset-0 bg-[radial-gradient(#b8b2c8_1px,transparent_1px)] [background-size:20px_20px] opacity-70 dark:opacity-15">
+                class="absolute inset-0 bg-[radial-gradient(#b8b2c8_1px,transparent_1px)] [background-size:20px_20px] opacity-70 dark:hidden">
             </div>
         </div>
 

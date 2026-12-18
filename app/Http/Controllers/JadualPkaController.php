@@ -181,19 +181,18 @@ class JadualPkaController extends Controller
 
         // Hantar e-mel kepada pegawai (e-mel sebenar dari DB personel)
         $jadual->setRelation('pegawai', $pegawaiDipilih);
-        $status = $this->hantarEmelJadual($jadual);
-        $this->maklumkanPetiMasuk($jadual);
-        if ($jadual->pegawai_ganti_id) {
-            MaklumanPengganti::hantar($jadual);
-        }
+        $this->maklumkanPetiMasuk($jadual); // peti masuk (database): pantas
 
-        $mesej = match ($status) {
-            'dihantar' => 'Jadual bertugas berjaya ditambah dan e-mel telah dihantar.',
-            'tiada_emel' => 'Jadual bertugas berjaya ditambah, tetapi pegawai tiada e-mel dalam rekod personel.',
-            default => 'Jadual bertugas berjaya ditambah, tetapi e-mel gagal dihantar. Sila cuba hantar semula.',
-        };
+        // E-mel SMTP perlahan: hantar selepas halaman dipulangkan. Hasilnya direkod dalam "Status Emel".
+        defer(function () use ($jadual) {
+            $this->hantarEmelJadual($jadual);
+            if ($jadual->pegawai_ganti_id) {
+                MaklumanPengganti::hantar($jadual);
+            }
+        });
 
-        return redirect()->route('pka.jadual.index')->with($status === 'dihantar' ? 'success' : 'error', $mesej);
+        return redirect()->route('pka.jadual.index')
+            ->with('success', 'Jadual bertugas berjaya ditambah. E-mel sedang dihantar kepada pegawai; semak lajur Status Emel.');
     }
     public function edit(string $id)
     {
@@ -223,28 +222,24 @@ class JadualPkaController extends Controller
         }
         $jadual->save();
 
-        if ($maklumPengganti) {
-            MaklumanPengganti::hantar($jadual->fresh());
-        }
-
-        if (! $request->boolean('hantar_emel')) {
-            return redirect()->route('pka.jadual.index')->with('success', 'Jadual bertugas berjaya dikemas kini.');
-        }
-
+        $hantarEmel = $request->boolean('hantar_emel');
         $jadual->setRelation('pegawai', $pegawaiDipilih);
-        $status = $this->hantarEmelJadual($jadual);
-        if ($status === 'dihantar') {
-            $this->maklumkanPetiMasuk($jadual, false, 'Jadual Bertugas Dikemas Kini');
+
+        // E-mel SMTP perlahan: hantar selepas halaman dipulangkan
+        if ($maklumPengganti || $hantarEmel) {
+            defer(function () use ($jadual, $maklumPengganti, $hantarEmel) {
+                if ($maklumPengganti) {
+                    MaklumanPengganti::hantar($jadual->fresh());
+                }
+                if ($hantarEmel && $this->hantarEmelJadual($jadual) === 'dihantar') {
+                    $this->maklumkanPetiMasuk($jadual, false, 'Jadual Bertugas Dikemas Kini');
+                }
+            });
         }
 
-        return redirect()->route('pka.jadual.index')->with(
-            $status === 'dihantar' ? 'success' : 'error',
-            match ($status) {
-                'dihantar' => 'Jadual dikemas kini dan e-mel makluman telah dihantar.',
-                'tiada_emel' => 'Jadual dikemas kini, tetapi pegawai tiada e-mel dalam rekod personel.',
-                default => 'Jadual dikemas kini, tetapi e-mel gagal dihantar. Sila cuba hantar semula.',
-            }
-        );
+        return redirect()->route('pka.jadual.index')->with('success', $hantarEmel
+            ? 'Jadual dikemas kini. E-mel makluman sedang dihantar; semak lajur Status Emel.'
+            : 'Jadual bertugas berjaya dikemas kini.');
     }
 
     public function jadualPka()

@@ -166,7 +166,7 @@ const pilih = 'kawalan-elok'
             <!-- HEADER -->
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
-                    <h1 class="text-2xl font-bold text-gray-800">Jadual Sistem Pegawai Bertugas</h1>
+                    <h1 class="text-2xl font-bold text-gray-800 dark:text-white">Jadual Sistem Pegawai Bertugas</h1>
                     <p class="text-sm text-gray-500 mt-1">Senarai jadual, status e-mel dan tarikh dicipta</p>
                 </div>
 
@@ -204,7 +204,7 @@ const pilih = 'kawalan-elok'
                     class="px-6 py-5 border-b border-gray-200 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
                     <div class="flex items-center gap-4">
                         <div>
-                            <h2 class="text-xl font-bold text-gray-800">Jadual Bulanan</h2>
+                            <h2 class="text-xl font-bold text-gray-800 dark:text-white">Jadual Bulanan</h2>
                             <p class="text-sm text-gray-500 mt-0.5 capitalize">{{ labelBulan }}</p>
                         </div>
 
@@ -213,7 +213,7 @@ const pilih = 'kawalan-elok'
                             <button v-for="j in pilihanJenis" :key="j.kunci" type="button" role="tab"
                                 :aria-selected="tapis.jenis === j.kunci" @click="tapis.jenis = j.kunci"
                                 :class="['px-3 py-1.5 text-sm font-semibold rounded-md transition-colors',
-                                    tapis.jenis === j.kunci ? 'bg-white text-purple-900 shadow-sm' : 'text-gray-500 hover:text-gray-800']">
+                                    tapis.jenis === j.kunci ? 'bg-purple-900 text-white shadow-sm' : 'text-gray-500 hover:text-white hover:bg-gray-300']">
                                 {{ j.label }}
                             </button>
                         </div>
@@ -252,15 +252,15 @@ const pilih = 'kawalan-elok'
                     class="px-6 py-4 border-b border-gray-200 bg-white/40 grid grid-cols-[minmax(0,1fr)_auto] xl:grid-cols-[185px_minmax(0,1fr)_auto] gap-3 items-start">
                     <div>
                         <div class="flex items-center justify-between mb-1">
-                            <label class="text-xs font-semibold text-gray-500">Bulan</label>
-                            <button v-if="tapis.bulan" type="button" @click="tapis.bulan = ''" class="text-[11px] font-semibold text-purple-700 hover:underline">Semua bulan</button>
+                            <label class="text-xs font-semibold text-gray-500 dark:text-white">Bulan</label>
+                            <button v-if="tapis.bulan" type="button" @click="tapis.bulan = ''" class="text-[11px] font-semibold text-purple-700 hover:underline dark:text-white">Semua bulan</button>
                         </div>
                         <input v-model="tapis.bulan" type="month" :class="pilih">
                     </div>
                     <PilihPegawai v-model="tapis.pegawai" :pegawais="senaraiPegawai"
                         class="col-span-2 order-last xl:order-none xl:col-span-1 min-w-0" />
                     <div>
-                        <p class="mb-1 text-xs font-semibold text-gray-500">Tapis</p>
+                        <p class="mb-1 text-xs font-semibold text-gray-500 dark:text-white">Tapis</p>
                         <div class="flex items-center gap-1">
                             <MenuIkon v-model="tapis.bahagian" label="Bahagian" ikon="bangunan" warna="#7A3FD1" :pilihan="pilihanBahagian" />
                             <MenuIkon v-model="tapis.emel" label="Status e-mel" ikon="emel" warna="#DC2626" :pilihan="pilihanEmel" />

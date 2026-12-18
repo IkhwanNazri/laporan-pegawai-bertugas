@@ -6,6 +6,7 @@
  */
 import AppLayout from '../../../Layouts/AppLayout.vue'
 import KadSeksyen from '../../Pengurusan/KadSeksyen.vue'
+import CountUp from '../../Components/VueBits/CountUp.vue'
 
 defineProps({
     ringkasan: { type: Object, required: true }, // { laporan, selesai, jadual }
@@ -23,14 +24,14 @@ defineProps({
             </header>
 
             <nav class="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Jenis laporan">
-                <KadSeksyen warna="ungu" label="Jenis laporan" tajuk="Laporan Penuh" tunda="60ms"
+                <KadSeksyen cahaya warna="ungu" label="Jenis laporan" tajuk="Laporan Penuh" tunda="60ms"
                     huraian="Semua laporan pegawai bertugas dalam sistem, semua aras."
                     pautan="Buka laporan penuh" href="/pka/laporan">
                     <template #pratonton>
                         <div class="space-y-2.5">
                             <div class="flex items-baseline justify-between">
                                 <span class="text-[11px] font-semibold uppercase tracking-wide text-[#7A3FD1]">Laporan</span>
-                                <span class="text-[22px] font-semibold tabular-nums text-[#1C1A22]">{{ ringkasan.laporan }}</span>
+                                <span class="text-[22px] font-semibold tabular-nums text-[#1C1A22]"><CountUp :ke="ringkasan.laporan" :tunda="200" /></span>
                             </div>
                             <div v-for="(l, i) in [80, 60, 40]" :key="i" class="flex items-center gap-3">
                                 <span class="size-4 flex-none rounded bg-[#EDE7FB]"></span>
@@ -41,14 +42,14 @@ defineProps({
                     </template>
                 </KadSeksyen>
 
-                <KadSeksyen warna="oren" label="Jenis laporan" tajuk="Laporan Pematuhan Jadual" tunda="120ms"
+                <KadSeksyen cahaya warna="oren" label="Jenis laporan" tajuk="Laporan Pematuhan Jadual" tunda="120ms"
                     huraian="Pematuhan jadual ikut tempoh dan bahagian. Muat turun PDF atau Excel."
                     pautan="Buka pematuhan" href="/muat-turun-laporan">
                     <template #pratonton>
                         <div class="space-y-2.5">
                             <div class="flex items-baseline justify-between">
                                 <span class="text-[11px] font-semibold uppercase tracking-wide text-[#EA580C]">Jadual</span>
-                                <span class="text-[22px] font-semibold tabular-nums text-[#1C1A22]">{{ ringkasan.jadual }}</span>
+                                <span class="text-[22px] font-semibold tabular-nums text-[#1C1A22]"><CountUp :ke="ringkasan.jadual" :tunda="260" /></span>
                             </div>
                             <div class="flex items-center gap-2 text-[10px] font-semibold text-[#9A3A08]">
                                 <span class="rounded-md bg-[#FFF3E8] px-2 py-1">Dari</span>

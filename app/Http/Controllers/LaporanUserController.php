@@ -408,15 +408,15 @@ class LaporanUserController extends Controller
         ->where('bahagian_id',$bahagianId)->get();
         $namaUser = Auth::user()->name ?? 'Pegawai Bertugas';
 
-        foreach ($pkkjUsers as $pkkj) {
-            $pkkj->notify(new PkaSystemNotification(
-                $tajuk,
-                $mesej,
-                $url,
-                $kodLaporan,
-                $namaUser,
-                $kategori
-            ));
-        }
+        // E-mel SMTP perlahan: hantar selepas respons dipulangkan kepada pengguna (defer), bukan semasa submit
+        defer(function () use ($pkkjUsers, $tajuk, $mesej, $url, $kodLaporan, $namaUser, $kategori) {
+            foreach ($pkkjUsers as $pkkj) {
+                try {
+                    $pkkj->notify(new PkaSystemNotification($tajuk, $mesej, $url, $kodLaporan, $namaUser, $kategori));
+                } catch (\Throwable $e) {
+                    report($e); // peti masuk (database) sudah disimpan; e-mel gagal tidak menjejaskan yang lain
+                }
+            }
+        });
     }
 }
