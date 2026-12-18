@@ -209,7 +209,7 @@ const pilih = 'kawalan-elok'
                         </div>
 
                         <!-- Tab jenis -->
-                        <div class="flex gap-1 p-1 bg-gray-100 rounded-lg" role="tablist" aria-label="Jenis jadual">
+                        <div class="flex gap-1 p-1  rounded-lg ring-white/20 ring-1" role="tablist" aria-label="Jenis jadual">
                             <button v-for="j in pilihanJenis" :key="j.kunci" type="button" role="tab"
                                 :aria-selected="tapis.jenis === j.kunci" @click="tapis.jenis = j.kunci"
                                 :class="['px-3 py-1.5 text-sm font-semibold rounded-md transition-colors',

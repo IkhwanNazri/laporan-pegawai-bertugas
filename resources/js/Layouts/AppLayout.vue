@@ -172,7 +172,7 @@ const adaPintasJadual = computed(() => user.value?.role === 'pegawai_keselamatan
             </div>
 
 
-            <footer class="relative z-10 shrink-0 bg-white/5  px-4 py-3  font-['Poppins']">
+            <footer class="relative z-10 shrink-0  px-4 py-3  font-['Poppins']">
                 <p class="text-[13px] text-gray-700 dark:text-[#C9C4DE] text-center leading-5">Hak Cipta Terpelihara 2026 Kementerian
                     Perpaduan Negara.</p>
             </footer>
